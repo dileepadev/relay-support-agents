@@ -26,7 +26,17 @@ Before starting a task, read [`docs/engineering-standards.md`](docs/engineering-
 2. Propose a plan first; wait for approval.
 3. Implement on a branch.
 4. The human reviews the diff, runs tests and evals, then fixes or rejects.
-5. Small PRs only, using Conventional Commits. Follow `BRANCH_NAMING_GUIDELINES.md`, `COMMIT_MESSAGE_GUIDELINES.md` and `PULL_REQUEST_GUIDELINES.md`, and fill in the **Eval impact** section of the PR template.
+5. Small PRs only, using Conventional Commits. Follow `BRANCH_NAMING_GUIDELINES.md`, `COMMIT_MESSAGE_GUIDELINES.md` and `PULL_REQUEST_GUIDELINES.md`, fill in the **Eval impact** section of the PR template, and verify its checklist (see [Pull request checklist](#pull-request-checklist)).
+
+## Pull request checklist
+
+The agent verifies and ticks every item in the PR template's checklist except the last. Check each item against the actual change, as a reviewer would; never tick from habit:
+
+- Tick an item only after checking it: read the diff, run the command, or read the guideline the item names.
+- If an item doesn't apply, tick it and give the reason, e.g. `(n/a: no new tools)`.
+- If an item fails, or you can't tell, leave it unticked and explain why under **Additional Comments**.
+
+The last item ("If a coding agent helped, I can explain every line, and notable sessions are logged in `docs/build-log.md`") is the maintainer's; never tick it. A ticked checklist doesn't replace the human review in step 4 or the tasks in [Never delegated to an agent](#never-delegated-to-an-agent).
 
 ## Commits and pushes
 
