@@ -16,6 +16,17 @@ Entry template:
 
 ---
 
+## 2026-12-02: Issue templates for every issue and the PR checklist rule (#62, #63)
+
+- Asked: repeat the verity-rag cleanup here: make the issue templates fit every kind of issue (#62), add the PR checklist rule to `AGENTS.md` (#63), then rewrite all 61 issues, open and closed, in their templates with the template's title prefix.
+- Agent got wrong:
+  - Let PR #65 close #63 with its 7 boxes unticked, so a closed-as-completed issue still showed open work.
+  - The first check of #63's published body reported a difference that wasn't there: the agent's own shell command added an extra newline.
+- Caught by: the final audit query for closed-as-completed issues with unticked boxes; re-comparing the bodies with a script.
+- Verified: a converter wrote each issue into its template, with the judgment calls listed in a review file the maintainer approved; its content check found every original line in the new body, and its checkbox check passed for all 61. All 61 issues read back byte-identical to their drafts, with labels, states, Type, milestones, assignees, parents and sub-issues unchanged. All 63 titles have a template prefix. The boxes of #3, #62 and #63 were ticked only after each item was checked on `main`. markdownlint reports 0 issues.
+- Also caught before publishing: the checklist rule copied from verity-rag gave `(n/a: no pipeline behavior)` as its example, for a checklist item this repo doesn't have; it now reads `(n/a: no new tools)`. There is no Makefile yet (#5), so `make lint test` couldn't run; markdownlint-cli2 v0.24.2 was used instead, and the PR checklists left that item unticked. Four features (#15, #16, #21, #25) have no How Will We Measure It? text: no row of the ablation table (design §12.6) names them.
+- Lesson: when a PR closes an issue, tick the issue's verified boxes in the same step; check text reused from another repository against this repository's own templates; compare published content with a script, not an ad hoc diff.
+
 ## 2026-11-09: Project docs, community standards and GitHub issues
 
 - Asked: finalize the docs like verity-rag (a design index with section files, verity-style agent instructions), add the community standards files with no git operations, rename the project to Relay Support Agents, review everything, then create the GitHub issues (one epic → phases → tasks as sub-issues).
