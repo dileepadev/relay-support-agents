@@ -22,7 +22,7 @@ Before starting a task, read [`docs/engineering-standards.md`](docs/engineering-
 
 ## Workflow for every task
 
-1. A GitHub issue with acceptance criteria.
+1. A GitHub issue with acceptance criteria, written from its matching template in `.github/ISSUE_TEMPLATE/`, with the template's title prefix.
 2. Propose a plan first; wait for approval.
 3. Implement on a branch.
 4. The human reviews the diff, runs tests and evals, then fixes or rejects.
