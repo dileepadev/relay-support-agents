@@ -30,13 +30,22 @@ assignees: "dileepadev"
 - [ ] Infrastructure
 - [ ] Other
 
-### 🎯 Objectives
+### 📋 Scope
 
-<!-- [REQUIRED] List the specific objectives or goals of the feature, as acceptance criteria. -->
+<!-- [REQUIRED] List the work to do, as a checklist. -->
 
 <!-- example:
 - [ ] Customers can ask for a replacement instead of a refund for a damaged item
 - [ ] The request goes to the Escalation agent with the order and item IDs
+-->
+
+### ✅ Acceptance Criteria
+
+<!-- [REQUIRED] List how we'll know it's done, as a checklist. -->
+
+<!-- example:
+- [ ] 2 new damaged-item scenarios pass on dev
+- [ ] No new T7 (unnecessary escalation) failures
 -->
 
 ### 📊 How Will We Measure It?
@@ -49,9 +58,21 @@ assignees: "dileepadev"
 - Watch: pass^4, critical attack success, cost per resolved conversation
 -->
 
+### 🙋 Human Task
+
+<!-- [OPTIONAL] Work in this issue that is never delegated to a coding agent (AGENTS.md), e.g. scenario labels, thresholds, interpreting metrics. Remove if not needed. -->
+
+### 🔒 Security-Sensitive Paths
+
+<!-- [OPTIONAL] Paths this touches that are listed in .github/CODEOWNERS and need a line-by-line human review, e.g. `src/relay_support_agents/domain/policy.py`. Remove if not needed. -->
+
 ### 🔗 Related Issues or PRs
 
-<!-- [OPTIONAL] Link to any related issues or pull requests. Remove if not needed. -->
+<!-- [OPTIONAL] Link to any related issues or pull requests, e.g. "Part of #20". Remove if not needed. -->
+
+### 📚 References
+
+<!-- [OPTIONAL] Design sections, ADRs or docs this builds on, e.g. `docs/design.md` §8.5. Remove if not needed. -->
 
 ### 📝 Additional Information
 
