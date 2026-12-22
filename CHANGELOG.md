@@ -31,6 +31,13 @@ Unreleased changes go here.
   - [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md)
   - [CHANGELOG.md](./CHANGELOG.md), [VERSIONING.md](./VERSIONING.md), [TODO.md](./TODO.md), [LICENSE](./LICENSE)
 - Issue templates for planned work: 📋 Task and 🧭 Plan; the 🌱 Feature and 📝 Docs templates gain Scope, Acceptance Criteria, Human Task and References sections, and Feature gains Security-Sensitive Paths; blank issues are turned off (refs #62)
+- Python project scaffold (refs #5):
+  - `uv` project for Python 3.12 with the `src/relay_support_agents/` package layout from design §20
+  - ruff, mypy (strict), pytest with branch coverage, and [pre-commit](./.pre-commit-config.yaml) with ruff, mypy, gitleaks and markdownlint
+  - [Makefile](./Makefile) with `setup`, `up`, `lint`, `test`, `seed`, `eval-smoke`, `eval-agent`, `verify-audit` and `run` (the last five are stubs until their issues land)
+  - [docker-compose.yml](./docker-compose.yml) with PostgreSQL 16, and [.env.example](./.env.example) from design Appendix G
+  - 12-factor settings with no hardcoded model IDs, budgets or limits, and structured JSON logging with request and trace IDs
+  - [CI](./.github/workflows/ci.yml) (lint, types, markdownlint, unit tests) and [Dependabot](./.github/dependabot.yml) version updates for uv and GitHub Actions
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:
