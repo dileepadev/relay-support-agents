@@ -17,6 +17,18 @@ jobs:
     name: Lint, types and tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: relay_support_agents
+          POSTGRES_USER: relay_support_agents
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relay_support_agents -d relay_support_agents"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,5 +46,7 @@ jobs:
         run: uv run mypy
       - name: Markdownlint
         run: npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules" "#.venv"
-      - name: Unit tests
+      - name: Unit and integration tests
+        env:
+          TEST_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
         run: uv run pytest
