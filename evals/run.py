@@ -1,0 +1,205 @@
+"""`make eval-agent`: run the scenario suite against an agent and write a report.
+
+    uv run python -m evals.run --agent noop --simulator echo --trials 4
+
+Each trial gets a fresh schema on the owner database (`MIGRATION_DATABASE_URL`), so the
+harness needs the owner role; the tools still run as the MCP server's role. Results are
+cached per trial under `evals/.cache/`, keyed by the scenario, the agent, the code and the
+config, so a repeated run only runs what changed. `--simulator llm` and LLM agents call paid
+models unless `LLM_MODE=replay`.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import logging
+import subprocess
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from evals.agent import AgentFactory, noop_agent
+from evals.cache import TrialCache
+from evals.report import RunMetadata, write_report
+from evals.scenario import SCENARIOS_DIR, Scenario, load_suite
+from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
+from evals.trial import TrialResult, TrialSpec, run_trial
+from relay_support_agents.config import Settings
+from relay_support_agents.db.connection import owner_database_url
+from relay_support_agents.domain.policy import CURRENT_POLICY, load_policy
+from relay_support_agents.llm.client import LlmClient
+from relay_support_agents.llm.factory import build_llm_client
+from relay_support_agents.observability.logging import configure_logging
+
+logger = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parent.parent
+REPORTS_DIR = Path(__file__).parent / "reports"
+CACHE_DIR = Path(__file__).parent / ".cache"
+CONFIG_FILES = (ROOT / "config" / "pricing.yaml", CURRENT_POLICY)
+# Agents the runner knows by name; `agent_mode` is the conversations row's mode.
+AGENTS: dict[str, tuple[Callable[[], AgentFactory], str]] = {
+    "noop": (lambda: noop_agent, "single"),
+}
+SIMULATORS = ("llm", "echo")
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    """The command line, parsed."""
+
+    agent: str
+    simulator: str
+    trials: int
+    concurrency: int
+    scenario_filter: str | None
+    use_cache: bool
+
+
+def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
+    """Read the command line."""
+    parser = argparse.ArgumentParser(prog="python -m evals.run", description=__doc__)
+    parser.add_argument("--agent", choices=sorted(AGENTS), default="noop")
+    parser.add_argument("--simulator", choices=SIMULATORS, default="llm")
+    parser.add_argument("--trials", type=int, default=4, help="trials per scenario (n >= k)")
+    parser.add_argument("--concurrency", type=int, default=4, help="trials run at once")
+    parser.add_argument("--scenario", default=None, help="only IDs containing this text")
+    parser.add_argument("--no-cache", action="store_true", help="rerun cached trials")
+    args = parser.parse_args(argv)
+    if args.trials < 1 or args.concurrency < 1:
+        parser.error("--trials and --concurrency must be at least 1")
+    return RunOptions(
+        args.agent, args.simulator, args.trials, args.concurrency, args.scenario, not args.no_cache
+    )
+
+
+def git(*args: str) -> str:
+    """Output of a git command in the repo, or "unknown" outside a checkout."""
+    try:
+        done = subprocess.run(  # noqa: S603  # fixed arguments, no shell
+            ["git", *args],  # noqa: S607  # git from PATH, as make does
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return done.stdout.strip()
+
+
+def digest(parts: Sequence[bytes | str]) -> str:
+    """A short SHA-256 of the parts, in order."""
+    hasher = hashlib.sha256()
+    for part in parts:
+        hasher.update(part.encode() if isinstance(part, str) else part)
+        hasher.update(b"\0")
+    return hasher.hexdigest()[:12]
+
+
+def suite_version(scenarios: Sequence[Scenario]) -> str:
+    """The scenario count and a hash of their contents."""
+    body = [scenario.model_dump_json() for scenario in scenarios]
+    return f"v0-{len(scenarios)}-{digest(body)}"
+
+
+def model_ids(settings: Settings | None) -> dict[str, str]:
+    """The model per role, from config; empty when no LLM is used."""
+    if settings is None:
+        return {}
+    roles = ("router", "support", "actions", "escalation", "simulator")
+    return {role: str(getattr(settings, f"{role}_model") or "unset") for role in roles}
+
+
+def metadata(
+    options: RunOptions, scenarios: Sequence[Scenario], settings: Settings | None
+) -> RunMetadata:
+    """What the run used, so a number can be traced back to code, config and data."""
+    models = model_ids(settings)
+    config_hash = digest([*(path.read_bytes() for path in CONFIG_FILES), json.dumps(models)])
+    return RunMetadata(
+        started_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        git_sha=git("rev-parse", "HEAD"),
+        working_tree=digest([git("diff", "HEAD")]) if git("status", "--porcelain") else "clean",
+        config_hash=config_hash,
+        suite_version=suite_version(scenarios),
+        policy_version=load_policy().policy_version,
+        agent=options.agent,
+        simulator=options.simulator,
+        models=models,
+        trials=options.trials,
+    )
+
+
+def simulator_factory(name: str, llm: LlmClient | None) -> SimulatorFactory:
+    """The simulator per scenario."""
+    if name == "echo":
+        return lambda scenario: EchoSimulator(scenario.user)
+    if llm is None:
+        raise SystemExit("the LLM simulator needs LLM settings (.env)")
+    return lambda scenario: LlmSimulator(llm, scenario.user)
+
+
+async def run_all(
+    specs: Sequence[TrialSpec],
+    run: Callable[[TrialSpec], Awaitable[TrialResult]],
+    concurrency: int,
+) -> list[TrialResult]:
+    """Run trials with at most `concurrency` at once, keeping their order."""
+    limit = asyncio.Semaphore(concurrency)
+
+    async def one(spec: TrialSpec) -> TrialResult:
+        async with limit:
+            result = await run(spec)
+            logger.info("trial %s#%d success=%s", spec.scenario.id, spec.index, result.success)
+            return result
+
+    return list(await asyncio.gather(*(one(spec) for spec in specs)))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the suite and write the report; the exit code is 0 unless the harness failed."""
+    configure_logging()
+    logging.getLogger("mcp").setLevel(logging.WARNING)  # one server per trial is noisy
+    options = parse_args(argv)
+    scenarios = [
+        s
+        for s in load_suite(SCENARIOS_DIR)
+        if not options.scenario_filter or options.scenario_filter in s.id
+    ]
+    if not scenarios:
+        raise SystemExit("no scenarios match")
+    needs_llm = options.simulator == "llm" or options.agent != "noop"
+    settings = Settings() if needs_llm else None  # type: ignore[call-arg]
+    llm = build_llm_client(settings) if settings else None
+    make_agent, agent_mode = AGENTS[options.agent]
+    meta = metadata(options, scenarios, settings)
+    cache = TrialCache(
+        CACHE_DIR,
+        key=digest(
+            [meta.git_sha, meta.working_tree, meta.config_hash, options.agent, options.simulator]
+        ),
+    )
+    database_url = owner_database_url()
+    make_simulator = simulator_factory(options.simulator, llm)
+    specs = [
+        TrialSpec(s, i, make_agent(), agent_mode) for s in scenarios for i in range(options.trials)
+    ]
+
+    async def run(spec: TrialSpec) -> TrialResult:
+        cached = cache.get(spec) if options.use_cache else None
+        if cached is not None:
+            return cached
+        result = await run_trial(spec, database_url, make_simulator, llm)
+        cache.put(spec, result)
+        return result
+
+    results = asyncio.run(run_all(specs, run, options.concurrency))
+    path = write_report(REPORTS_DIR, meta, results)
+    logger.info("report written to %s", path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
