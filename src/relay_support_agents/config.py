@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     database_url: PostgresDsn
     mcp_url: str
     mcp_token_signing_key: SecretStr | None = None
+    mcp_rate_limit_per_minute: PositiveInt
+    mcp_allowed_origins: tuple[str, ...] = ()
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
 

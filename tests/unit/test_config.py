@@ -11,6 +11,7 @@ ENV_EXAMPLE = Path(__file__).parents[2] / ".env.example"
 VALID_ENV = {
     "DATABASE_URL": "postgresql://user:pw@localhost:5432/relay_support_agents",
     "MCP_URL": "http://localhost:8001/mcp",
+    "MCP_RATE_LIMIT_PER_MINUTE": "60",
     "AGENT_MODE": "multi",
     "ROUTER_MODEL": "router-model",
     "SUPPORT_MODEL": "support-model",
