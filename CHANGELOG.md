@@ -60,6 +60,10 @@ Unreleased changes go here.
   - Pure decisions for refunds, cancellations, address changes, damage and missing-item claims, and goodwill credit, with route, rule IDs, a reason code, customer-safe text and the policy version
   - The six open questions in [POLICY.md](policies/POLICY.md) are now decisions, implemented in the engine
   - Unit tests for every boundary, `hypothesis` property tests, and a 100% branch-coverage gate in `make test` and CI
+- Hash-chained audit log in [domain/audit.py](src/relay_support_agents/domain/audit.py) (refs #13):
+  - `row_hash = SHA-256(prev_hash || canonical_json(payload))`; arguments stored only as a hash
+  - Appends serialized with a transaction-scoped advisory lock, so concurrent writers can't fork the chain
+  - `make verify-audit` recomputes the chain and reports the first broken row
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:
