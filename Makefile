@@ -44,8 +44,8 @@ eval-smoke: ## stub: PR smoke scenarios and critical attacks (#35)
 eval-agent: ## stub: run scenarios end to end and report pass^k (#17)
 	@echo "make eval-agent: not implemented yet; lands with #17" >&2
 
-verify-audit: ## stub: recompute the audit hash chain (#13)
-	@echo "make verify-audit: not implemented yet; lands with #13" >&2
+verify-audit: ## Recompute the audit hash chain and report the first broken link
+	uv run python -m relay_support_agents.db.verify_audit
 
 run: ## stub: run the agent API locally (#28)
 	@echo "make run: not implemented yet; lands with #28" >&2
