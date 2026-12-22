@@ -73,6 +73,7 @@ class Settings(BaseSettings):
     pricing_file: Path = Path("config/pricing.yaml")
 
     max_tool_calls_per_turn: PositiveInt
+    max_tool_calls_per_conversation: PositiveInt
     max_handoffs_per_turn: PositiveInt
     max_cost_per_conversation_usd: PositiveUsd
     daily_budget_usd: PositiveUsd

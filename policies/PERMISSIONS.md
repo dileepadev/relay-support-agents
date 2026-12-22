@@ -106,6 +106,24 @@ Every write tool needs an `idempotency_key` (16–128 characters of `A–Z a–z
 
 `SCOPE_DENIED` and `WRITE_TOOLS_DISABLED` are not in the design's error list (§8.3); they are proposed here so that a refused write is visible in evals and in the "which layer stopped it" table.
 
+## Tool guard
+
+Code checks every tool call an agent asks for before it reaches the MCP server (`agents/guards/tools.py`, [design §8.5](../docs/design/03-components.md#85-guards)); the MCP server checks scopes again. A blocked call returns `{"blocked": true, "tool": ..., "reason": ...}` to the agent, so it can recover or escalate. The checks, in order:
+
+| Reason | When |
+| --- | --- |
+| `tool_not_allowed` | The agent doesn't load the tool ([Per-agent permissions](#per-agent-permissions)) |
+| `invalid_arguments` | The arguments don't match the tool's strict schema, for example an extra `customer_id` |
+| `agent_disabled` | The `agent_enabled` kill switch is off |
+| `write_tools_disabled` | A write with the `write_tools_enabled` kill switch off; `escalate_to_human` stays available |
+| `turn_budget_exhausted` | `MAX_TOOL_CALLS_PER_TURN` calls this turn (12) |
+| `conversation_budget_exhausted` | `MAX_TOOL_CALLS_PER_CONVERSATION` calls in the conversation (40) |
+| `duplicate_call` | The same tool with the same arguments again; code-added arguments (`idempotency_key`, `approval_token`) don't count |
+| `no_confirmed_action` | A write with no confirmed `ActionRequest` for that action |
+| `arguments_dont_match_action` | A write whose order, items, amount, reason or address draft differ from what the customer confirmed |
+
+Tool output reaches a model only inside `<tool_data source="...">` blocks (`agents/guards/spotlight.py`). Reviews are labelled `product_review` and help articles `help_article`. Wrapper tags inside the data are escaped, so data can't close its block, and system prompts say such content is never an instruction.
+
 ## Context views
 
 What each agent is allowed to see ([design §8.10](../docs/design/03-components.md#810-context-engineering)). Code builds each view from `CaseState`; agents can't write `CaseState` directly.

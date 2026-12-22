@@ -15,6 +15,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 ### Added - Unreleased
 
+- The tool guard (`agents/guards/tools.py`) and spotlighting (`agents/guards/spotlight.py`): schema, allowlist, kill switches, per-turn and per-conversation budgets, duplicate calls, and writes only for a confirmed `ActionRequest` with the same values; `MAX_TOOL_CALLS_PER_CONVERSATION` setting (refs #23)
 - Handoff contracts (`agents/contracts.py`) and the handoff guard (`agents/handoff.py`): invalid or unconfirmed `ActionRequest`s never reach Actions; code renders the confirmation card and reads the customer's yes or no (`agents/templates.py`); every handoff is written to `handoffs` and the audit log; address drafts are validated in code (`domain/address_drafts.py`, migration 0005) (refs #26)
 - Per-agent MCP tokens and tool lists: each agent gets a 5-minute token with only its scopes, loads only its tools, and refuses to start if their pinned hash changes; `make pin-tools` re-pins (refs #22)
 
