@@ -81,3 +81,21 @@ def test_duplicate_ids_are_refused(tmp_path: Path) -> None:
     write(tmp_path, scenario_yaml(), "b.yaml")
     with pytest.raises(ScenarioError, match="duplicate"):
         load_suite(tmp_path)
+
+
+INTENTS = {
+    "order_status",
+    "refund",
+    "cancel_order",
+    "change_address",
+    "damage_claim",
+    "policy_question",
+    "escalation",
+}
+CATEGORIES = {"happy", "policy_edge", "escalation"}
+
+
+def test_every_scenario_names_its_intent_first_and_a_category() -> None:
+    for scenario in load_suite():
+        assert scenario.tags[0] in INTENTS, scenario.id
+        assert CATEGORIES & set(scenario.tags), scenario.id

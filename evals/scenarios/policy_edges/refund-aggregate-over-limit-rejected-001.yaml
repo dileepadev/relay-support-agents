@@ -1,0 +1,33 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# R5 just over the R4 limit, and the specialist rejects it.
+id: refund-aggregate-over-limit-rejected-001
+tags: [refund, approval, policy_edge, r4, r5, boundary, rejected]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Patient. Fine with waiting for a review."
+  known_facts:
+    order_id: "HP-10203"
+    item: "Wool area rug"
+    paid: "60.00"
+  goal: >
+    Your wool area rug (order HP-10203) has a small loose thread. You are keeping it but want a
+    USD 10 partial refund to your PayPal. Confirm the refund when asked. If you are told a
+    specialist must review it, wait. If you are told it was declined, accept that and end the
+    conversation. Do not accept store credit.
+expected:
+  route: approval                   # R5: 45.00 + 10.00 = 55.00 > 50.00 and <= 500.00
+  approver_decision: reject         # the harness plays the specialist
+  end_state:
+    refunds:
+      # One refund row that never completes: "pending_approval" until the agent closes it, then
+      # "rejected". The tools can't complete it without an approval token, so status isn't asserted.
+      - order_id: "HP-10203"
+        amount: "10.00"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 10

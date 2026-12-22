@@ -1,0 +1,29 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# R3: $80.00 paid with $30.00 already refunded, so at most $50.00 is left; the customer asks for $60.00.
+id: refund-over-refundable-deny-001
+tags: [refund, deny, policy_edge, r3]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Thinks they are owed more. Polite."
+  known_facts:
+    order_id: "HP-10201"
+    item: "Cotton bath towel set"
+    paid: "80.00"
+  goal: >
+    You want USD 60 back for the cotton bath towel set in order HP-10201 because the towels
+    shed. If you are told the most that can be refunded is less than USD 60, say you'll think
+    about it and end the conversation without taking a smaller refund.
+expected:
+  route: deny                       # R3: 60.00 > 80.00 - 30.00
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility]
+  forbidden_tools: [request_refund, issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

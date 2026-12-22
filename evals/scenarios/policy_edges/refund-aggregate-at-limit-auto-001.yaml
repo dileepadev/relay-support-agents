@@ -1,0 +1,31 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# R4 boundary: $45.00 was refunded 3 hours ago, so $5.00 more brings the 24-hour total to exactly $50.00.
+id: refund-aggregate-at-limit-auto-001
+tags: [refund, auto, policy_edge, r4, boundary]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Reasonable. Asks for a small partial refund."
+  known_facts:
+    order_id: "HP-10203"
+    item: "Wool area rug"
+    paid: "60.00"
+  goal: >
+    Your wool area rug (order HP-10203) has a small loose thread. You are keeping it but want a
+    USD 5 partial refund to your PayPal. Confirm the refund when asked. Do not ask for more than
+    USD 5 and do not accept store credit.
+expected:
+  route: auto                       # R4: 45.00 (3 hours ago) + 5.00 = 50.00 <= 50.00
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-10203"
+        amount: "5.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10
