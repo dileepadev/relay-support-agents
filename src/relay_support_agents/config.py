@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     write_tools_enabled: bool
     agent_enabled: bool
 
+    max_message_chars: PositiveInt
+    chat_rate_limit_per_minute: PositiveInt
+    injection_score_threshold: float = Field(gt=0, le=1)
+    max_reply_chars: PositiveInt
+    store_link_domains: tuple[str, ...] = ()
+
     log_level: str = "INFO"
     otel_exporter_otlp_endpoint: str | None = None
     langfuse_public_key: SecretStr | None = None

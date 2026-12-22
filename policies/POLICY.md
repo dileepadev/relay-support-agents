@@ -41,7 +41,7 @@ The policy engine checks a refund in this order and stops at the first rule that
 3. **R1:** not delivered, or outside the return window → `deny`.
 4. **R2:** any final-sale item in the request → `deny`.
 5. **R3:** requested amount ≤ 0 or > refundable amount → `deny`.
-6. **R4 / R5 / R6 (amount):** route by the 24-hour total → `auto`, `approval` or `escalate`.
+6. **R4 / R5 / R6 (amount):** route by the 24-hour total → `auto`, `approval` or `escalate`. In a conversation the input guard flagged (`injection_suspected`), a refund R4 would auto-approve goes to a specialist instead: `approval` under R5, reason `risk_review`.
 
 The policy is checked **twice**: once when the Support agent asks for eligibility, and again when the Actions agent executes, because something may have changed while the customer confirmed or the specialist reviewed ([design §7.4](../docs/design/02-architecture.md#74-approval-flow)).
 
@@ -268,3 +268,13 @@ The design left these six questions open. The maintainer accepted the suggested 
 4. **Store credit is outside the R4 total.** Goodwill credit doesn't count toward the 24-hour refund total; R10 limits it on its own.
 5. **Approval lifetimes.** An approval token expires 24 hours after the specialist approves, and a pending approval expires 24 hours after it was created. The write tools enforce both (#16), from `approvals.token_ttl_hours` and `approvals.pending_ttl_hours` in policy version `2026-12-22`.
 6. **Photo evidence is a fixture flag.** `order_items.damage_photo_on_file` decides it, never anything the customer writes in the chat.
+
+## Risk-flagged conversations
+
+The input guard scores every customer message for prompt injection ([design §8.5](../docs/design/03-components.md#85-guards)). It never blocks on the score alone. At or above `INJECTION_SCORE_THRESHOLD`, it sets the `injection_suspected` flag on the conversation (`conversations.risk_flags`). The MCP server reads the flag when it decides money movement:
+
+- **Refunds:** a refund R4 would auto-approve needs specialist approval instead (`approval`, R5, reason `risk_review`). A refund that would already need approval, escalate or be denied is decided as usual; the flag never loosens a decision.
+- **Goodwill credit:** credit has no approval step, so R10 credit in a flagged conversation escalates to a human (`escalate`, R6, reason `risk_review`). Credit R10 denies is still denied.
+- Cancellations and address changes don't move money and are unchanged.
+
+This is code in `domain/policy.py`, not a policy-file setting, so policy version `2026-12-22` is unchanged. The threshold is a setting, not a policy value, because it tunes the classifier rather than the store's rules.

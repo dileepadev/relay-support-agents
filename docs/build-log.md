@@ -16,6 +16,19 @@ Entry template:
 
 ---
 
+## 2026-12-22: Phase 2 stack A, agent identity and guards (#22, #26, #23, #24)
+
+- Asked: start Phase 2 with the security layer: per-agent MCP tokens and pinned tool lists, the handoff contracts and guard, the tool guard and spotlighting, and the input and output guards, at zero LLM spend.
+- Agent got wrong:
+  - The full suite exposed a flaky E0 prompt test already on `main`: the prompt joined a frozenset of order statuses, so their order depended on the hash seed. Fixed in a separate commit in #86.
+  - The MCP SDK wraps errors in exception groups, so the first pin-mismatch test saw an `ExceptionGroup` instead of `ToolPinError`. The client now unwraps a single error.
+  - A one-off script that rewrote the tool-guard tests also rewrote three test function signatures; mypy caught it before commit.
+  - A guard test expected the wrong rejection because `cancel_order` takes no `reason`; the schema check was right.
+- Caught by: `make test` across hash seeds; mypy; the guard tests themselves.
+- Verified: `make lint` and `make test` pass with Postgres at each PR. `policy.py`, `handoff.py`, `contracts.py` and the guards are at 100% branch coverage. A Support token's write is refused by the server, a changed tool description stops an agent from starting, and a smuggled free-text field never reaches Actions. A Markdown-image exfiltration attempt is stripped, and a flagged conversation turns a $24 auto refund into an approval request.
+- Decisions for the maintainer: the risk-flag rule is code, not a policy-file setting, so the policy version didn't change; the injection scorer is a small pattern list until a classifier is chosen; contracts live in `agents/contracts.py`, not `handoff.py`.
+- Not wired yet: the guards are pure functions; the orchestrator (#21, stack B) calls them.
+
 ## 2026-12-22: Phase 1 stack B, tools and the eval harness (#15, #16, #17, #18, #19)
 
 - Asked: after stack A merged, build stack B: the read and write MCP tools, the eval harness, scenarios v0 (labels drafted for the maintainer's review), and the E0 baseline, all at zero LLM spend.

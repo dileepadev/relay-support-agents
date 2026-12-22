@@ -8,6 +8,7 @@ from relay_support_agents.domain.policy import CreditRequest, Route, decide_good
 from relay_support_agents.mcp_server.services.common import (
     OK,
     WriteContext,
+    conversation_risk_flagged,
     lock,
     next_id,
     not_found,
@@ -47,6 +48,7 @@ def issue_store_credit(ctx: WriteContext, call: CreditCall) -> ToolOutcome:
         amount=call.amount,
         last_grant_at=last[0] if last else None,
         order=to_order(row),
+        risk_flagged=conversation_risk_flagged(ctx.conn, ctx.identity),
     )
     decision = decide_goodwill_credit(request, ctx.now, ctx.policy)
     if decision.route is not Route.AUTO:

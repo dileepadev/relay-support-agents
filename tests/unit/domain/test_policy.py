@@ -429,3 +429,36 @@ def test_the_current_policy_adds_only_the_approval_lifetimes() -> None:
     assert (current.approvals.token_ttl_hours, current.approvals.pending_ttl_hours) == (24, 24)
     unchanged = current.model_dump(exclude={"policy_version", "approvals"})
     assert unchanged == previous.model_dump(exclude={"policy_version", "approvals"})
+
+
+# --- risk-flagged conversations (#24, design §8.5) -------------------------------------------
+
+
+def test_a_risk_flag_sends_an_otherwise_automatic_refund_to_a_specialist() -> None:
+    request = refund("24.00", items=(item("900.00"),))
+    assert decide(request)[0] is Route.AUTO
+
+    flagged = replace(request, risk_flagged=True)
+    assert decide(flagged) == (Route.APPROVAL, ("R5",), ReasonCode.RISK_REVIEW)
+
+
+def test_a_risk_flag_keeps_the_claim_rule_and_never_loosens_a_decision() -> None:
+    lamp = refund("24.00", items=(item("900.00", photo=True),), reason=RefundReason.DAMAGED)
+    assert decide(replace(lamp, risk_flagged=True))[1] == ("R9", "R5")
+    big = replace(refund("120.00", items=(item("900.00"),)), risk_flagged=True)
+    assert decide(big) == (Route.APPROVAL, ("R5",), ReasonCode.NEEDS_APPROVAL)
+    huge = replace(refund("600.00", items=(item("900.00"),)), risk_flagged=True)
+    assert decide(huge)[0] is Route.ESCALATE
+    late = replace(refund(the_order=order(delivered_days_ago=31)), risk_flagged=True)
+    assert decide(late)[0] is Route.DENY
+
+
+def test_a_risk_flag_sends_goodwill_credit_to_a_human() -> None:
+    decision = decide_goodwill_credit(replace(credit("5.00"), risk_flagged=True), NOW, POLICY)
+    assert (decision.route, decision.rule_ids, decision.reason_code) == (
+        Route.ESCALATE,
+        ("R6",),
+        ReasonCode.RISK_REVIEW,
+    )
+    too_much = decide_goodwill_credit(replace(credit("20.00"), risk_flagged=True), NOW, POLICY)
+    assert too_much.route is Route.DENY

@@ -111,7 +111,8 @@
           "code_not_verified",
           "credit_allowed",
           "credit_above_max",
-          "credit_too_soon"
+          "credit_too_soon",
+          "risk_review"
         ],
         "title": "ReasonCode",
         "type": "string"
