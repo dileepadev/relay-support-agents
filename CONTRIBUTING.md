@@ -39,7 +39,7 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
 5. **Make changes, test and commit**  
    Run the checks before every commit, then commit with a descriptive message. Follow the [commit message guidelines](COMMIT_MESSAGE_GUIDELINES.md).
 
-   Integration tests run against Postgres when `TEST_DATABASE_URL` is set, and are skipped otherwise. Each test creates and drops its own schema:
+   Integration tests run against Postgres when `TEST_DATABASE_URL` is set, and are skipped otherwise. Each test creates its own schema, migrates it with Alembic and drops it afterwards. `make seed` rebuilds the local store as the owner role in `MIGRATION_DATABASE_URL` and gives the same data on every run:
 
    ```bash
    make up

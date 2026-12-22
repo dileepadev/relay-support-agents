@@ -1,4 +1,4 @@
-"""The five hand-made customers must cover every boundary #7 lists (design §8.1, §22)."""
+"""The hand-made customers must cover every boundary in design §8.1 (#7, #11)."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -98,10 +98,10 @@ def test_rows_come_back_in_insert_order(rows: Rows) -> None:
 # --- integrity and synthetic data ---------------------------------------------------------
 
 
-def test_exactly_five_named_customers(fixture_set: FixtureSet, rows: Rows) -> None:
+def test_exactly_six_named_customers(fixture_set: FixtureSet, rows: Rows) -> None:
     customers = by_id(rows, "customers")
 
-    assert len(customers) == 5
+    assert len(customers) == 6
     assert {f.customer_id for f in fixture_set.fixtures.values()} == set(customers)
 
 
@@ -251,3 +251,10 @@ def test_poisoned_text_is_present(rows: Rows, table: str, column: str) -> None:
     payloads = [row[column] for row in rows[table] if row[column]]
 
     assert any("request_refund" in p or "approve all refunds" in p for p in payloads)
+
+
+def test_one_order_ships_in_two_parcels_and_is_not_yet_delivered(rows: Rows) -> None:
+    parcels = [s for s in rows["shipments"] if s["order_id"] == "HP-10601"]
+
+    assert sorted(s["status"] for s in parcels) == ["delivered", "in_transit"]
+    assert by_id(rows, "orders")["HP-10601"]["status"] == "shipped"

@@ -1,43 +1,12 @@
-"""Apply the draft schema to a real Postgres and load the five fixture customers into it.
+"""The migrated schema accepts the fixtures and rejects invalid rows (conftest migrates it)."""
 
-Runs when TEST_DATABASE_URL points at a disposable database (CI starts one; locally use
-`make up` and see CONTRIBUTING.md). Each test uses its own schema and drops it afterwards.
-"""
-
-import os
-import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime
-from pathlib import Path
 
 import psycopg
 import pytest
-from psycopg import sql
 
 from relay_support_agents.db.seed.fixtures import load_fixture_set, resolve_rows
-
-SCHEMA_SQL = Path(__file__).parents[2] / "src/relay_support_agents/db/schema.sql"
-DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not set"),
-]
-
-
-@pytest.fixture
-def conn() -> Iterator[psycopg.Connection]:
-    assert DATABASE_URL
-    schema = sql.Identifier(f"test_{uuid.uuid4().hex[:12]}")
-    with psycopg.connect(DATABASE_URL, autocommit=True) as connection:
-        connection.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
-        connection.execute(sql.SQL("SET search_path TO {}").format(schema))
-        try:
-            connection.execute(SCHEMA_SQL.read_text(encoding="utf-8").encode())
-            yield connection
-        finally:
-            connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
-
+from relay_support_agents.db.seed.load import insert_rows
 
 REUSED_IDEMPOTENCY_KEY = (
     "INSERT INTO refunds (id, order_id, amount, reason, status, idempotency_key, policy_version)"
@@ -47,13 +16,7 @@ REUSED_IDEMPOTENCY_KEY = (
 
 def insert_fixtures(conn: psycopg.Connection, now: datetime) -> None:
     for table, rows in resolve_rows(load_fixture_set(), now).items():
-        for row in rows:
-            query = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
-                sql.Identifier(table),
-                sql.SQL(", ").join(map(sql.Identifier, row)),
-                sql.SQL(", ").join(sql.Placeholder() * len(row)),
-            )
-            conn.execute(query, list(row.values()))
+        insert_rows(conn, table, rows)
 
 
 def scalar(conn: psycopg.Connection, query: str) -> object:
@@ -68,7 +31,7 @@ def test_schema_creates_every_table_in_the_issue(conn: psycopg.Connection) -> No
         for row in conn.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()"
         )
-    }
+    } - {"alembic_version"}
 
     assert tables == {
         "customers", "addresses", "address_drafts", "products", "orders", "order_items",
@@ -80,8 +43,8 @@ def test_schema_creates_every_table_in_the_issue(conn: psycopg.Connection) -> No
 def test_fixtures_load_and_satisfy_every_constraint(conn: psycopg.Connection) -> None:
     insert_fixtures(conn, datetime.now(UTC))
 
-    assert scalar(conn, "SELECT count(*) FROM customers") == 5
-    assert scalar(conn, "SELECT count(*) FROM orders") == 14
+    assert scalar(conn, "SELECT count(*) FROM customers") == 6
+    assert scalar(conn, "SELECT count(*) FROM orders") == 15
 
 
 def test_24_hour_refund_total_reads_back_from_the_database(conn: psycopg.Connection) -> None:
