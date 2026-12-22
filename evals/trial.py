@@ -93,7 +93,9 @@ async def run_trial(
         async with open_gateway(
             database, customer_id, conversation_id, talk.trajectory, agents
         ) as tools:
-            context = TrialContext(scenario, customer_id, conversation_id, tools, llm)
+            context = TrialContext(
+                scenario, customer_id, conversation_id, tools, llm, database, talk.trajectory
+            )
             session = spec.agent(context)
             invalid = await converse(session, make_simulator(scenario), talk, database, context)
         after = read_rows(database)

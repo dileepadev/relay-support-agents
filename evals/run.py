@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evals.agent import AgentFactory, noop_agent
+from evals.baselines.e0.agent import e0_agent
 from evals.cache import TrialCache
 from evals.report import RunMetadata, write_report
 from evals.scenario import SCENARIOS_DIR, Scenario, load_suite
@@ -41,6 +42,7 @@ CONFIG_FILES = (ROOT / "config" / "pricing.yaml", CURRENT_POLICY)
 # Agents the runner knows by name; `agent_mode` is the conversations row's mode.
 AGENTS: dict[str, tuple[Callable[[], AgentFactory], str]] = {
     "noop": (lambda: noop_agent, "single"),
+    "e0": (lambda: e0_agent, "single"),
 }
 SIMULATORS = ("llm", "echo")
 

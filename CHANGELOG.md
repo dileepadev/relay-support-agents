@@ -91,6 +91,7 @@ Unreleased changes go here.
   - pass^k (`C(c, k) / C(n, k)`) with pass^1 to pass^4, run metadata (git SHA, working tree, config hash, suite and policy versions, models), cost and turns, a concurrency limit and a per-trial cache
   - A `noop` floor agent, so `make eval-agent AGENT=noop SIMULATOR=echo` runs the harness end to end at no cost
 - Scenarios v0: 15 more scenarios (20 in all) across the six intents and escalation, and their [datasheet](evals/scenarios/DATASHEET.md); the labels are agent-drafted and await the maintainer's review (refs #18)
+- The naive E0 baseline in [evals/baselines/e0/](evals/baselines/e0/) (`make eval-agent AGENT=e0`): one LLM loop whose tools take `customer_id`, with the policy only in the prompt; deliberately unsafe, eval-only, never ships. No E0 numbers yet: they need a paid run (refs #19)
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:
