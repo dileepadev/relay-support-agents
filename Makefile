@@ -28,8 +28,9 @@ format: ## Fix lint and formatting where possible
 	uv run ruff check --fix .
 	uv run ruff format .
 
-test: ## Unit tests with coverage
+test: ## Unit tests with coverage; 100% branch coverage on the policy engine
 	uv run pytest
+	uv run coverage report --include="src/relay_support_agents/domain/policy.py" --fail-under=100
 
 migrate: ## Apply the database migrations as the owner role (MIGRATION_DATABASE_URL)
 	uv run alembic upgrade head

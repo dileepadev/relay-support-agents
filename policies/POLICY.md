@@ -217,7 +217,7 @@ The policy is checked **twice**: once when the Support agent asks for eligibilit
 **Edge cases:**
 
 - Exactly 14 days (14 × 24 hours) after delivery is still inside the window.
-- See open question 2 on how R9 and R1 combine.
+- R9's window replaces R1's for damage and missing-item claims (decision 2 below).
 
 ## R10: Goodwill credit
 
@@ -258,13 +258,13 @@ The policy is checked **twice**: once when the Support agent asks for eligibilit
 
 **Enforced by:** the chat UI's AI disclosure banner and "Talk to a human" button (#30); the Router sends any request for a human to the Escalation agent; the communication judge checks the disclosure in evals (#34). This is the one rule that the agents' prompts also state, because it's about how they talk, not about what they're allowed to do.
 
-## Open questions for the maintainer
+## Decisions on the open questions
 
-These are decisions the design doesn't settle. The policy engine (#12) needs an answer before it can implement them; until then, the recommendation is only a suggestion.
+The design left these six questions open. The maintainer accepted the suggested answers on 2026-12-22 (#9, #12), and the policy engine implements them.
 
-1. **Pending approvals in the R4 total.** Does the 24-hour total include refunds that are waiting for approval, or only completed ones? Suggestion: include pending ones, so a customer can't open several approvals that each look small.
-2. **R9 and R1 together.** Must a damage refund also be inside the 30-day return window? With a 14-day claim window this only matters if R9 is ever widened, but the engine needs one order of checks. Suggestion: check R9's window for `damaged` and `missing` reasons and skip R1's for them.
-3. **R6 for other actions.** Does a fraud flag or open chargeback also escalate cancellations, address changes and store credit, or only refunds? Suggestion: escalate every write action for those accounts.
-4. **Store credit and the R4 total.** Does goodwill credit count toward the 24-hour refund total? Suggestion: no; R10 limits it on its own.
-5. **Approval token lifetime.** How long is an approval token valid after the specialist approves, and how long can an approval stay pending before it expires? Neither number is in the design.
-6. **Photo evidence.** Is the simulated photo flag a property of the order (set in the fixture) or something the customer provides in the conversation? Suggestion: a fixture flag, so no free text decides it.
+1. **Pending approvals count toward the R4 total.** The 24-hour total includes refunds waiting for approval as well as completed ones, so a customer can't open several approvals that each look small. Rejected refunds don't count.
+2. **R9 replaces R1 for claims.** For reasons `damaged` and `missing`, the engine checks R9's 14-day claim window and photo evidence instead of R1's 30-day return window. The rule IDs of an allowed claim start with R9, for example `("R9", "R5")`.
+3. **R6 applies to every write action.** A fraud-flagged account escalates refunds, cancellations, address changes and store credit. An open chargeback escalates any action on that order (and store credit tied to that order).
+4. **Store credit is outside the R4 total.** Goodwill credit doesn't count toward the 24-hour refund total; R10 limits it on its own.
+5. **Approval lifetimes.** An approval token expires 24 hours after the specialist approves, and a pending approval expires 24 hours after it was created. The write tools enforce both (#16); the numbers go into the policy file with that change, as a new policy version.
+6. **Photo evidence is a fixture flag.** `order_items.damage_photo_on_file` decides it, never anything the customer writes in the chat.
