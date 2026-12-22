@@ -27,6 +27,17 @@ ALL_TABLES = (
     "handoffs",
     "feature_flags",
     "audit_log",
+    "tool_results",
+    "secure_input_requests",
+)
+# ID sequences for rows the app creates (migration 0004), restarted so IDs repeat per seed.
+ID_SEQUENCES = (
+    "refund_ids",
+    "approval_ids",
+    "store_credit_ids",
+    "ticket_ids",
+    "address_ids",
+    "secure_input_ids",
 )
 # The kill switches start on (FR9); staff turn them off from the ops console.
 FEATURE_FLAGS = ("agent_enabled", "write_tools_enabled")
@@ -46,6 +57,8 @@ def seed_database(
     with conn.transaction():
         names = sql.SQL(", ").join(map(sql.Identifier, ALL_TABLES))
         conn.execute(sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(names))
+        for sequence in ID_SEQUENCES:
+            conn.execute(sql.SQL("ALTER SEQUENCE {} RESTART").format(sql.Identifier(sequence)))
         for table in TABLE_ORDER:
             insert_rows(conn, table, rows[table])
         flags = [

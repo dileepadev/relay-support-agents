@@ -76,6 +76,7 @@ def run_tool(
             action=tool.action,
             args_hash=hash_args(args),
             result_code=outcome.code,
+            conversation_id=identity.conversation_id,
             policy_version=outcome.policy_version,
         )
     )

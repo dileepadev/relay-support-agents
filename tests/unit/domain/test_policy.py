@@ -44,7 +44,7 @@ ZERO = Decimal(0)
 
 def decide(request: RefundRequest, total: str = "0") -> tuple[Route, tuple[str, ...], ReasonCode]:
     decision = decide_refund(request, Decimal(total), NOW, POLICY)
-    assert decision.policy_version == "2026-11-01"
+    assert decision.policy_version == POLICY.policy_version
     return decision.route, decision.rule_ids, decision.reason_code
 
 
@@ -417,3 +417,15 @@ def test_the_policy_file_loads_with_its_version() -> None:
 
     assert policy.policy_version == "2026-11-01"
     assert policy.refunds.auto_approve_limit == Decimal("50.00")
+    assert policy.approvals is None
+
+
+def test_the_current_policy_adds_only_the_approval_lifetimes() -> None:
+    previous = load_policy(Path(__file__).parents[3] / "policies" / "2026-11-01.yaml")
+    current = load_policy()
+
+    assert current.policy_version == "2026-12-22"
+    assert current.approvals is not None
+    assert (current.approvals.token_ttl_hours, current.approvals.pending_ttl_hours) == (24, 24)
+    unchanged = current.model_dump(exclude={"policy_version", "approvals"})
+    assert unchanged == previous.model_dump(exclude={"policy_version", "approvals"})

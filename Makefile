@@ -38,7 +38,7 @@ migrate: ## Apply the database migrations as the owner role (MIGRATION_DATABASE_
 seed: ## Migrate, then rebuild the synthetic store (same data on every run)
 	uv run python -m relay_support_agents.db.seed
 
-mcp: ## Run the MCP server locally on MCP_URL (read tools; write tools land in #16)
+mcp: ## Run the MCP server locally on MCP_URL
 	uv run python -m relay_support_agents.mcp_server
 
 dev-token: ## Print a 5-minute MCP token: make dev-token CUSTOMER=C-104 AGENT=support

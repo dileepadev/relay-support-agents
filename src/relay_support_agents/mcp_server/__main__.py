@@ -1,7 +1,7 @@
 """`make mcp`: run the MCP server locally on the host and port in `MCP_URL`.
 
-It serves the read tools against `DATABASE_URL`, verifies tokens signed with
-`MCP_TOKEN_SIGNING_KEY` and writes every call to the audit log. Write tools arrive in #16.
+It serves the read and write tools against `DATABASE_URL`, verifies tokens signed with
+`MCP_TOKEN_SIGNING_KEY` and writes every call to the audit log.
 """
 
 from collections.abc import Iterator
@@ -20,6 +20,7 @@ from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.tool_audit import Connect, database_sink
 from relay_support_agents.mcp_server.tools.base import ToolDeps
 from relay_support_agents.mcp_server.tools.read import build_read_tools
+from relay_support_agents.mcp_server.tools.write import build_write_tools
 from relay_support_agents.observability.logging import configure_logging
 
 DEFAULT_PORT = 8001
@@ -52,7 +53,7 @@ def main() -> None:
         clock=lambda: datetime.now(UTC),
     )
     app = build_app(
-        build_server(build_read_tools(deps)),
+        build_server([*build_read_tools(deps), *build_write_tools(deps)]),
         verifier=TokenVerifier(settings.mcp_token_signing_key),
         limiter=RateLimiter(settings.mcp_rate_limit_per_minute),
         security=transport_security(settings.mcp_allowed_origins, port),

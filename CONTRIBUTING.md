@@ -56,7 +56,7 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    ```bash
    make seed
    make mcp
-   make dev-token CUSTOMER=C-104 AGENT=support
+   make dev-token CUSTOMER=C-104 AGENT=support   # conversation CV-1 by default
    npx @modelcontextprotocol/inspector --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer [token]" --method tools/list
    ```
 

@@ -38,11 +38,12 @@ AGENT_SCOPES: dict[AgentName, frozenset[Scope]] = {
 
 @dataclass(frozen=True)
 class DevClaims:
-    """Who the token is for: the customer, the agent and its scopes."""
+    """Who the token is for: the customer, the agent and its scopes, in a conversation."""
 
     customer_id: str
     agent: AgentName
     scopes: frozenset[Scope]
+    conversation_id: str = "CV-1"
 
 
 def mint_dev_token(
@@ -56,6 +57,7 @@ def mint_dev_token(
         "exp": issued + int(lifetime.total_seconds()),
         "jti": uuid.uuid4().hex,
         "customer_id": claims.customer_id,
+        "conversation_id": claims.conversation_id,
         "agent": claims.agent.value,
         "scopes": " ".join(sorted(scope.value for scope in claims.scopes)),
     }
@@ -67,12 +69,13 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Mint a 5-minute MCP dev token.")
     parser.add_argument("customer_id", help='A seeded customer, e.g. "C-104".')
     parser.add_argument("agent", choices=[agent.value for agent in AgentName])
+    parser.add_argument("--conversation", default="CV-1", help='Default "CV-1".')
     args = parser.parse_args(argv)
     key = SigningKeySettings().mcp_token_signing_key
     if key is None:
         raise SystemExit("MCP_TOKEN_SIGNING_KEY is not set")
     agent = AgentName(args.agent)
-    claims = DevClaims(args.customer_id, agent, AGENT_SCOPES[agent])
+    claims = DevClaims(args.customer_id, agent, AGENT_SCOPES[agent], args.conversation)
     sys.stdout.write(mint_dev_token(key, claims, now=datetime.now(UTC)) + "\n")
 
 
