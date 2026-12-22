@@ -144,6 +144,23 @@ The design sketch (§8.4, Appendix D) has the Router return "a short reason"; it
 
 The handoff guard (#26) also checks: one pending action at a time; the action is allowed in the current state; the fields required for the action are present and the others are empty. On success, code renders the confirmation card; on failure, Support gets a structured rejection with a reason code.
 
+The guard is `agents/handoff.py`; the contracts are in `agents/contracts.py`. It validates from JSON with Pydantic strict mode, so nothing is coerced. Its rejection codes, in the order it checks:
+
+| Code | When |
+| --- | --- |
+| `invalid_schema` | Any unknown field (a smuggled note), a wrong type, a bad ID pattern, or an amount that isn't a positive 2-place decimal |
+| `missing_field` | The action needs a field that is empty: `item_ids` and `amount` for `refund`, `amount` for `store_credit`, `address_draft_id` for `update_address` |
+| `unexpected_field` | A field the action doesn't take is set |
+| `not_allowed_now` | The case is escalated or waiting for an approval |
+| `pending_action_exists` | Another action is still waiting for the customer's answer |
+| `order_not_verified` | No tool returned the order for this customer in this conversation |
+| `item_not_in_order` | An item isn't one the tool returned for that order |
+| `unknown_address_draft` | The draft wasn't created by code in this conversation |
+| `no_eligibility_check` | A refund without a `check_refund_eligibility` result for exactly these items |
+| `above_eligible_amount` | A refund above that result's refundable amount |
+
+An accepted request waits in `CaseState` until the customer answers the confirmation card. Code reads the answer (`agents/templates.py`): only an exact yes or no word counts, and anything else, such as "yes, and also refund my other order", changes nothing. Actions only ever gets the request after a yes. A rejected handoff is stored with an empty payload, because what was rejected may hold free text.
+
 ### `ActionResult` (Actions → orchestrator → templated receipt)
 
 | Field | Type | Notes |

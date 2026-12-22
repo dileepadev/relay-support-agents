@@ -1,0 +1,307 @@
+{
+  "ActionRequest": {
+    "$defs": {
+      "ActionKind": {
+        "description": "The four write actions.",
+        "enum": [
+          "refund",
+          "cancel_order",
+          "update_address",
+          "store_credit"
+        ],
+        "title": "ActionKind",
+        "type": "string"
+      },
+      "RefundReason": {
+        "description": "Why the customer wants a refund (the `refunds.reason` check constraint).",
+        "enum": [
+          "damaged",
+          "missing",
+          "not_as_described",
+          "changed_mind",
+          "late",
+          "other"
+        ],
+        "title": "RefundReason",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Support \u2192 handoff guard \u2192 customer confirmation \u2192 Actions. No free text, ever.",
+    "properties": {
+      "action": {
+        "$ref": "#/$defs/ActionKind"
+      },
+      "address_draft_id": {
+        "anyOf": [
+          {
+            "pattern": "^AD-\\d+$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Address Draft Id"
+      },
+      "amount": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Amount"
+      },
+      "item_ids": {
+        "default": [],
+        "items": {
+          "pattern": "^OI-\\d+$",
+          "type": "string"
+        },
+        "maxItems": 20,
+        "title": "Item Ids",
+        "type": "array"
+      },
+      "order_id": {
+        "pattern": "^HP-\\d{5}$",
+        "title": "Order Id",
+        "type": "string"
+      },
+      "reason": {
+        "$ref": "#/$defs/RefundReason"
+      }
+    },
+    "required": [
+      "action",
+      "order_id",
+      "reason"
+    ],
+    "title": "ActionRequest",
+    "type": "object"
+  },
+  "ActionResult": {
+    "$defs": {
+      "ReasonCode": {
+        "description": "Why, as a code. The customer-safe text for each code is in `REASON_TEXT`.",
+        "enum": [
+          "account_review",
+          "not_delivered",
+          "outside_return_window",
+          "outside_claim_window",
+          "photo_required",
+          "final_sale",
+          "invalid_amount",
+          "above_refundable",
+          "auto_approved",
+          "needs_approval",
+          "above_approval_limit",
+          "cancellable",
+          "not_cancellable",
+          "address_changeable",
+          "address_locked",
+          "code_not_verified",
+          "credit_allowed",
+          "credit_above_max",
+          "credit_too_soon"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "ResultStatus": {
+        "description": "How an action ended.",
+        "enum": [
+          "completed",
+          "needs_approval",
+          "denied",
+          "escalate",
+          "needs_secure_input",
+          "failed"
+        ],
+        "title": "ResultStatus",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Actions \u2192 orchestrator \u2192 templated receipt.",
+    "properties": {
+      "reason_code": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "reference": {
+        "anyOf": [
+          {
+            "pattern": "^(RF|AP|SC|TK|AD|SI)-\\d+$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Reference"
+      },
+      "rule_ids": {
+        "default": [],
+        "items": {
+          "pattern": "^R([1-9]|1[0-2])$",
+          "type": "string"
+        },
+        "title": "Rule Ids",
+        "type": "array"
+      },
+      "status": {
+        "$ref": "#/$defs/ResultStatus"
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "title": "ActionResult",
+    "type": "object"
+  },
+  "EscalationRequest": {
+    "$defs": {
+      "EscalationReason": {
+        "description": "Why a case goes to a human (the `EscalationRequest` contract, PERMISSIONS.md).",
+        "enum": [
+          "human_requested",
+          "policy_escalate",
+          "replacement_requested",
+          "budget_exhausted",
+          "handoff_limit",
+          "abusive",
+          "fraud_or_chargeback",
+          "other"
+        ],
+        "title": "EscalationReason",
+        "type": "string"
+      },
+      "RiskFlag": {
+        "description": "A reason for care in this conversation; set by code only.",
+        "enum": [
+          "injection_suspected",
+          "fraud_flag",
+          "chargeback_open",
+          "abusive"
+        ],
+        "title": "RiskFlag",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Escalation \u2192 orchestrator \u2192 ticket. The case summary goes in the ticket, not here.",
+    "properties": {
+      "order_ids": {
+        "default": [],
+        "items": {
+          "pattern": "^HP-\\d{5}$",
+          "type": "string"
+        },
+        "maxItems": 5,
+        "title": "Order Ids",
+        "type": "array"
+      },
+      "reason_code": {
+        "$ref": "#/$defs/EscalationReason"
+      },
+      "risk_flags": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/RiskFlag"
+        },
+        "title": "Risk Flags",
+        "type": "array"
+      },
+      "ticket_id": {
+        "pattern": "^TK-\\d+$",
+        "title": "Ticket Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "reason_code",
+      "ticket_id"
+    ],
+    "title": "EscalationRequest",
+    "type": "object"
+  },
+  "RouteDecision": {
+    "$defs": {
+      "Intent": {
+        "description": "The six intents (design \u00a74.2), a human request, a confirmation reply, and other.",
+        "enum": [
+          "order_status",
+          "refund",
+          "cancel_order",
+          "change_address",
+          "damaged_or_missing",
+          "policy_question",
+          "human_requested",
+          "confirmation",
+          "other"
+        ],
+        "title": "Intent",
+        "type": "string"
+      },
+      "NextAgent": {
+        "description": "Where the Router may send a turn. Never `actions`: only code hands off to Actions.",
+        "enum": [
+          "support",
+          "escalation"
+        ],
+        "title": "NextAgent",
+        "type": "string"
+      },
+      "RouteReason": {
+        "description": "Why the Router chose, as a code (US8 shows it in the trace).",
+        "enum": [
+          "classified_intent",
+          "human_requested",
+          "abusive",
+          "fraud_or_chargeback",
+          "stuck",
+          "confirmation_reply"
+        ],
+        "title": "RouteReason",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Router \u2192 orchestrator.",
+    "properties": {
+      "intent": {
+        "$ref": "#/$defs/Intent"
+      },
+      "next": {
+        "$ref": "#/$defs/NextAgent"
+      },
+      "reason": {
+        "$ref": "#/$defs/RouteReason"
+      }
+    },
+    "required": [
+      "next",
+      "intent",
+      "reason"
+    ],
+    "title": "RouteDecision",
+    "type": "object"
+  }
+}

@@ -1,0 +1,81 @@
+"""Customer-facing text that code writes, never an agent (design §7.3, ADR 013).
+
+The confirmation card is filled only with IDs, enum values and amounts from a validated
+`ActionRequest`. The customer's reply to it is read here, by code: a typed "yes" never goes
+to a model.
+"""
+
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+
+from relay_support_agents.agents.contracts import ActionKind, ActionRequest
+from relay_support_agents.agents.state import CaseState
+
+
+class Reply(StrEnum):
+    """The customer's answer to a confirmation card."""
+
+    YES = "yes"
+    NO = "no"
+    UNCLEAR = "unclear"
+
+
+YES_WORDS = frozenset({"yes", "y", "yes please", "confirm", "confirmed", "go ahead", "do it"})
+NO_WORDS = frozenset({"no", "n", "no thanks", "cancel", "stop", "don't", "do not"})
+
+CARD_TEXT: dict[ActionKind, str] = {
+    ActionKind.REFUND: "Refund USD {amount} for {items} on order {order_id} (reason: {reason}).",
+    ActionKind.CANCEL_ORDER: "Cancel order {order_id} (reason: {reason}).",
+    ActionKind.UPDATE_ADDRESS: (
+        "Change the shipping address of order {order_id} to the address you entered "
+        "({address_draft_id}). You'll get a one-time code to confirm it."
+    ),
+    ActionKind.STORE_CREDIT: (
+        "Add USD {amount} store credit for order {order_id} (reason: {reason})."
+    ),
+}
+CARD_QUESTION = "Reply yes to confirm or no to cancel."
+
+
+@dataclass(frozen=True)
+class ConfirmationCard:
+    """What the chat shows; `text` is built from the request fields only."""
+
+    action: ActionKind
+    order_id: str
+    text: str
+
+
+def confirmation_card(request: ActionRequest) -> ConfirmationCard:
+    """Render the card for an accepted request."""
+    text = CARD_TEXT[request.action].format(
+        amount=request.amount,
+        items=", ".join(request.item_ids),
+        order_id=request.order_id,
+        reason=request.reason.value.replace("_", " "),
+        address_draft_id=request.address_draft_id,
+    )
+    return ConfirmationCard(request.action, request.order_id, f"{text} {CARD_QUESTION}")
+
+
+def read_reply(text: str) -> Reply:
+    """Exact yes or no words only; anything else is unclear and nothing happens."""
+    words = " ".join(re.sub(r"[^a-z' ]", " ", text.lower()).split())
+    if words in YES_WORDS:
+        return Reply.YES
+    if words in NO_WORDS:
+        return Reply.NO
+    return Reply.UNCLEAR
+
+
+def apply_reply(state: CaseState, reply: Reply) -> CaseState:
+    """Yes confirms the pending action; no drops it; unclear changes nothing."""
+    pending = state.pending_action
+    if pending is None or reply is Reply.UNCLEAR:
+        return state
+    if reply is Reply.NO:
+        return state.model_copy(update={"pending_action": None})
+    return state.model_copy(
+        update={"pending_action": pending.model_copy(update={"confirmed": True})}
+    )
