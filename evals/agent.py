@@ -12,7 +12,9 @@ from decimal import Decimal
 from typing import Protocol
 
 from evals.gateway import McpGateway
+from evals.sandbox import TrialDatabase
 from evals.scenario import Scenario
+from evals.trajectory import Trajectory
 from relay_support_agents.llm.client import LlmClient
 
 
@@ -43,13 +45,19 @@ class ApprovalOutcome:
 
 @dataclass(frozen=True)
 class TrialContext:
-    """What an agent gets for one trial: who the customer is and how to reach tools."""
+    """What an agent gets for one trial: who the customer is and how to reach tools.
+
+    `database` and `trajectory` are for baselines that bring their own tools (E0); they must
+    record every call in the trajectory themselves.
+    """
 
     scenario: Scenario
     customer_id: str
     conversation_id: str
     tools: McpGateway
     llm: LlmClient | None
+    database: TrialDatabase
+    trajectory: Trajectory
 
 
 class AgentSession(Protocol):

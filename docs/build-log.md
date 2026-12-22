@@ -16,6 +16,20 @@ Entry template:
 
 ---
 
+## 2026-12-22: Phase 1 stack B, tools and the eval harness (#15, #16, #17, #18, #19)
+
+- Asked: after stack A merged, build stack B: the read and write MCP tools, the eval harness, scenarios v0 (labels drafted for the maintainer's review), and the E0 baseline, all at zero LLM spend.
+- Agent got wrong:
+  - The first write-tool draft had a leftover condition in the refund resume path and an `is_final` rule that was hard to follow. Both were rewritten before commit.
+  - Committed the harness as `feat(eval)`; the commit guidelines say `eval(evals)`. Reworded before pushing.
+  - The simulator prompt was first saved as `prompt.md` (design §19), which markdownlint rejects because a prompt isn't a Markdown document. It is now `prompt.txt`.
+  - The grader first let a write run in the same turn as the reply that asked to confirm it; an off-by-one in the turn numbers, fixed before the tests ran.
+- Caught by: re-reading the diff; the commit guidelines; markdownlint; the grader's confirmation tests.
+- Verified: `make lint` and `make test` pass with Postgres (the harness, E0 and tool integration tests included); the MCP Inspector lists the tools against a local server; `make eval-agent AGENT=noop SIMULATOR=echo` runs the 20 scenarios end to end on fresh schemas and writes a report, at no cost.
+- Not done, by decision: no paid model call was made (zero budget), so there are no E0 numbers, no committed E0 report and no `v0.1.0` tag (#19). The harness and E0 are tested only with scripted models and customers.
+- Not delegated: the 20 scenario labels and the datasheet are agent drafts for line-by-line review; the E0 report's conclusions; the dev/test split.
+- Lesson: keep the tool layer the eval drives identical to production (the harness calls the real MCP app in process, with a fresh token per call), so the eval measures what ships.
+
 ## 2026-12-22: Phase 1 stack A, foundations (#10, #11, #12, #13, #14)
 
 - Asked: continue with Phase 1 as two stacks; build stack A (LLM client, migrations and seed, policy engine, audit log, MCP auth) with no paid model calls at all.
