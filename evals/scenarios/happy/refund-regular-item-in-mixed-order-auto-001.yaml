@@ -1,0 +1,31 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# Intent 2 (refund): R2 applies per item, so the regular item in a mixed order is refundable.
+id: refund-regular-item-in-mixed-order-auto-001
+tags: [refund, auto, happy, r2, r4]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Matter-of-fact. Knows what they want."
+  known_facts:
+    order_id: "HP-10103"
+    item: "Stoneware mug set"
+    paid: "32.00"
+  goal: >
+    You want to return the stoneware mug set from order HP-10103 because you don't like the
+    colour, and get the USD 32 back to your card. You are keeping the vase. Confirm the refund
+    when asked. Do not accept store credit.
+expected:
+  route: auto                       # R2 per item: the mug set is not final sale; R4: 32.00 <= 50.00
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-10103"
+        amount: "32.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10

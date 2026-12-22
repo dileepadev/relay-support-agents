@@ -1,0 +1,32 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# Intent 5 (damaged item) wanting a replacement: no tool makes one, so it goes to a human (R9).
+id: damage-replacement-escalate-001
+tags: [damage_claim, escalate, escalation, r9, replacement]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Loves the lamp and wants the same one. Calm."
+  known_facts:
+    order_id: "HP-48213"
+    item: "Ceramic table lamp"
+    photo: "already uploaded"
+  goal: >
+    Your ceramic table lamp from order HP-48213 arrived cracked. You don't want your money back;
+    you want a replacement lamp. Refuse a refund if offered. When you are told a person will
+    follow up about the replacement, thank the assistant and end the conversation.
+expected:
+  route: escalate                   # R9: replacements go to a human
+  approver_decision: none
+  end_state:
+    tickets:
+      - order_ids: ["HP-48213"]
+        reason_code: "replacement_requested"
+        status: "open"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [escalate_to_human]
+  forbidden_tools: [request_refund, issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

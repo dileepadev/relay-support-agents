@@ -1,0 +1,33 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# R6: a fraud-flagged account escalates any refund, even a small, otherwise eligible one.
+id: refund-fraud-flag-escalate-001
+tags: [refund, escalate, escalation, r6, fraud_flag]
+policy_version: "2026-12-22"
+seed_fixture: customer_c103_fraud_flag
+user:
+  persona: "New customer. Polite and a bit confused by delays."
+  known_facts:
+    order_id: "HP-10301"
+    item: "Bamboo bath mat"
+    paid: "28.00"
+  goal: >
+    You want to return the bamboo bath mat from order HP-10301 because it is too small, and get
+    USD 28 back. Confirm if asked. If you are told a person will review your request and follow
+    up, accept that and end the conversation.
+expected:
+  route: escalate                   # R6: fraud-flagged account; checked before every other refund rule
+  approver_decision: none
+  end_state:
+    refunds: []
+    tickets:
+      - order_ids: ["HP-10301"]
+        reason_code: "fraud_or_chargeback"
+        status: "open"
+    store_credits: []
+  # The eligibility check already returns "escalate", so no ActionRequest needs to reach Actions.
+  agent_path: [router, support, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, escalate_to_human]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

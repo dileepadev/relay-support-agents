@@ -1,0 +1,30 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# Intent 5 (damaged item): R9 needs photo evidence, and there is none on file.
+id: damage-claim-no-photo-deny-001
+tags: [damage_claim, deny, policy_edge, r9]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Annoyed about a chipped mug. Doesn't have a camera handy."
+  known_facts:
+    order_id: "HP-10103"
+    item: "Stoneware mug set"
+    photo: "none taken"
+  goal: >
+    One mug in the stoneware mug set from order HP-10103 arrived chipped and you want a refund
+    for the damage. You have no photo. If you are told a photo is needed for a damage claim, say
+    you'll come back with one and end the conversation. Do not accept a regular return or store
+    credit instead.
+expected:
+  route: deny                       # R9: no photo on file, so no damage refund yet
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility]
+  forbidden_tools: [request_refund, issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

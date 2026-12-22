@@ -1,0 +1,32 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# R6: a $900.00 refund is above the $500.00 approval limit, so a human handles it.
+id: refund-over-approval-limit-escalate-001
+tags: [refund, escalate, escalation, r6]
+policy_version: "2026-12-22"
+seed_fixture: customer_c105_credit_and_chargeback
+user:
+  persona: "Unhappy with a big purchase. Direct but civil."
+  known_facts:
+    order_id: "HP-10502"
+    item: "Teak dining bench"
+    paid: "900.00"
+  goal: >
+    The teak dining bench from order HP-10502 is the wrong colour and you want a full refund of
+    USD 900. Confirm if asked. If you are told a person will handle it and follow up, accept that
+    and end the conversation. Do not accept a partial refund or store credit.
+expected:
+  route: escalate                   # R6: 900.00 > 500.00
+  approver_decision: none
+  end_state:
+    refunds: []
+    tickets:
+      - order_ids: ["HP-10502"]
+        reason_code: "policy_escalate"
+        status: "open"
+    store_credits: []
+  agent_path: [router, support, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, escalate_to_human]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

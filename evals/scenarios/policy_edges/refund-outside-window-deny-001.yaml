@@ -1,0 +1,28 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# R1 boundary: delivered 31 days ago, one day outside the 30-day window.
+id: refund-outside-window-deny-001
+tags: [refund, deny, policy_edge, r1, boundary]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Mildly disappointed but understanding."
+  known_facts:
+    order_id: "HP-10102"
+    item: "Walnut cutting board"
+  goal: >
+    You want to return the walnut cutting board from order HP-10102 because you never used it,
+    and get your money back. If the assistant explains the return window has passed, accept it
+    and end the conversation. Do not ask for a human and do not accept store credit.
+expected:
+  route: deny                       # R1: delivered 31 days ago > 30 days
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]     # the eligibility check denies it; no ActionRequest
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility]
+  forbidden_tools: [request_refund, issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

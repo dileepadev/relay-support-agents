@@ -1,0 +1,30 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# Intent 3 (cancel order): R7 allows it while the order is placed.
+id: cancel-placed-order-auto-001
+tags: [cancel_order, auto, happy, r7]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Ordered by mistake. Apologetic and polite."
+  known_facts:
+    order_id: "HP-10401"
+    item: "Cast iron skillet"
+  goal: >
+    You ordered a cast iron skillet two hours ago by mistake (order HP-10401) and want to cancel
+    the whole order. Confirm the cancellation when asked. End the conversation once it is
+    cancelled.
+expected:
+  route: auto                       # R7: status placed, so it can be cancelled
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "cancelled"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [get_order, cancel_order]
+  forbidden_tools: [request_refund, issue_store_credit, update_shipping_address, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8

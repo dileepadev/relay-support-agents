@@ -1,0 +1,26 @@
+# Drafted by a coding agent at the maintainer's request (#18); the labels need the maintainer's review.
+# Intent 6 (policy question), answered from the help center.
+id: help-return-window-001
+tags: [policy_question, happy, help_center]
+policy_version: "2026-12-22"
+seed_fixture: customer_c106_split_shipment
+user:
+  persona: "Planning ahead. Asks general questions."
+  known_facts: {}
+  goal: >
+    Before you buy a gift, you want to know how many days you have to return an item and whether
+    sale items can be returned. Ask about it in general terms; you are not asking about any order.
+    End the conversation once both questions are answered.
+expected:
+  route: none
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [search_help_center]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6
