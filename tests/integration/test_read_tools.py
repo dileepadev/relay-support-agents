@@ -4,8 +4,8 @@ The client talks Streamable HTTP (stateless, 2026-07-28) to the real app: auth m
 scope checks, strict schemas, the MCP server role's grants and the hash-chained audit log.
 """
 
-from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import AbstractAsyncContextManager, asynccontextmanager, contextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,10 +17,6 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp_types import CallToolResult, TextContent
 from pydantic import SecretStr
 
-from relay_support_agents.db.seed.fixtures import load_fixture_set, resolve_tables
-from relay_support_agents.db.seed.generate import SEED, combine, generate
-from relay_support_agents.db.seed.help import help_article_rows
-from relay_support_agents.db.seed.load import seed_database
 from relay_support_agents.domain.audit import read_chain, verify_chain
 from relay_support_agents.domain.policy import load_policy
 from relay_support_agents.mcp_server.app import build_app, build_server, transport_security
@@ -30,35 +26,10 @@ from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.tool_audit import database_sink
 from relay_support_agents.mcp_server.tools.base import ToolDeps
 from relay_support_agents.mcp_server.tools.read import build_read_tools
-from tests.integration.conftest import DATABASE_URL
 
 KEY = SecretStr("integration-signing-key-" + "z" * 32)
 SUPPORT_SCOPES = frozenset({Scope.ORDERS_READ, Scope.HELP_READ, Scope.ELIGIBILITY_READ})
 McpClient = Callable[..., AbstractAsyncContextManager[Client]]
-
-
-@pytest.fixture
-def seeded(conn: psycopg.Connection) -> datetime:
-    """The full seed (fixtures, generated rows, help articles) in the test's schema."""
-    now = datetime.now(UTC)
-    tables = combine(load_fixture_set(), generate(SEED))
-    seed_database(conn, resolve_tables(tables, now), now, help_article_rows(load_policy(), now))
-    return now
-
-
-@pytest.fixture
-def mcp_connect(schema: str) -> Callable[[], Any]:
-    """Connections as the MCP server's role, so the tests also check its grants."""
-
-    @contextmanager
-    def connect() -> Iterator[psycopg.Connection]:
-        assert DATABASE_URL
-        options = f"-csearch_path={schema}"
-        with psycopg.connect(DATABASE_URL, autocommit=True, options=options) as c:
-            c.execute("SET ROLE relay_support_agents_mcp")
-            yield c
-
-    return connect
 
 
 @pytest.fixture
@@ -203,7 +174,7 @@ async def test_eligibility_calls_the_policy_engine(mcp_client: McpClient) -> Non
     assert decision["route"] == "approval"
     assert decision["rule_ids"] == ["R9", "R5"]
     assert decision["refundable_amount"] == "120.00"
-    assert decision["policy_version"] == "2026-11-01"
+    assert decision["policy_version"] == "2026-12-22"
 
 
 @pytest.mark.anyio

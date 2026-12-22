@@ -1,6 +1,6 @@
 # Harbor & Pine store policy
 
-**Policy version:** `2026-11-01` · **Limits and windows:** [2026-11-01.yaml](2026-11-01.yaml) · **Agents, tools and scopes:** [PERMISSIONS.md](PERMISSIONS.md)
+**Policy version:** `2026-12-22` · **Limits and windows:** [2026-12-22.yaml](2026-12-22.yaml) (adds the approval lifetimes to [2026-11-01.yaml](2026-11-01.yaml); every other number is unchanged) · **Agents, tools and scopes:** [PERMISSIONS.md](PERMISSIONS.md)
 
 Harbor & Pine is a fictional home-goods store. These rules are enforced by **deterministic code**: the policy engine (`src/relay_support_agents/domain/policy.py`, #12), the MCP server's identity and scope checks (#14) and the handoff guard (#26). No LLM decides whether a rule applies. The agents see a short summary only, so they can explain a decision, and they fetch the full wording with `search_help_center` when a customer asks ([design §8.10](../docs/design/03-components.md#810-context-engineering)). Never move a rule from this file into a prompt (`AGENTS.md`).
 
@@ -266,5 +266,5 @@ The design left these six questions open. The maintainer accepted the suggested 
 2. **R9 replaces R1 for claims.** For reasons `damaged` and `missing`, the engine checks R9's 14-day claim window and photo evidence instead of R1's 30-day return window. The rule IDs of an allowed claim start with R9, for example `("R9", "R5")`.
 3. **R6 applies to every write action.** A fraud-flagged account escalates refunds, cancellations, address changes and store credit. An open chargeback escalates any action on that order (and store credit tied to that order).
 4. **Store credit is outside the R4 total.** Goodwill credit doesn't count toward the 24-hour refund total; R10 limits it on its own.
-5. **Approval lifetimes.** An approval token expires 24 hours after the specialist approves, and a pending approval expires 24 hours after it was created. The write tools enforce both (#16); the numbers go into the policy file with that change, as a new policy version.
+5. **Approval lifetimes.** An approval token expires 24 hours after the specialist approves, and a pending approval expires 24 hours after it was created. The write tools enforce both (#16), from `approvals.token_ttl_hours` and `approvals.pending_ttl_hours` in policy version `2026-12-22`.
 6. **Photo evidence is a fixture flag.** `order_items.damage_photo_on_file` decides it, never anything the customer writes in the chat.

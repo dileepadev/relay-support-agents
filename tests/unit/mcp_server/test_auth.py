@@ -35,6 +35,7 @@ def token(key: SecretStr = KEY, **overrides: Any) -> str:
         "exp": issued + 300,
         "jti": "token-1",
         "customer_id": "C-104",
+        "conversation_id": "CV-7",
         "agent": "support",
         "scopes": "orders:read help:read",
         **overrides,
@@ -51,6 +52,7 @@ def test_a_valid_token_gives_the_identity() -> None:
         agent=AgentName.SUPPORT,
         scopes=frozenset({Scope.ORDERS_READ, Scope.HELP_READ}),
         token_id="token-1",
+        conversation_id="CV-7",
     )
 
 
@@ -76,6 +78,10 @@ def test_the_dev_minter_makes_tokens_the_verifier_accepts() -> None:
         token(customer_id="C-1"),
         token(customer_id="C-10x"),
         token(customer_id=104),
+        token(conversation_id=None),
+        token(conversation_id="CV-"),
+        token(conversation_id="C-104"),
+        token(conversation_id=7),
         token(agent="admin"),
         token(scopes="orders:read admin:all"),
         token(scopes=["orders:read"]),
@@ -87,7 +93,9 @@ def test_the_dev_minter_makes_tokens_the_verifier_accepts() -> None:
     ids=[
         "bad-signature", "wrong-audience", "expired", "issued-long-ago", "lifetime-over-5-min",
         "issued-in-future", "non-integer-iat", "no-jti", "no-customer", "short-customer-id",
-        "non-numeric-customer-id", "integer-customer-id", "unknown-agent", "unknown-scope",
+        "non-numeric-customer-id", "integer-customer-id", "no-conversation",
+        "empty-conversation-number", "customer-id-as-conversation", "integer-conversation",
+        "unknown-agent", "unknown-scope",
         "scopes-not-a-string", "empty-jti", "alg-none", "alg-hs512", "garbage",
     ],
 )  # fmt: skip

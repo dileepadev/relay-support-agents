@@ -30,7 +30,7 @@ from relay_support_agents.domain.models import (
 )
 
 POLICIES_DIR = Path(__file__).parents[3] / "policies"
-CURRENT_POLICY = POLICIES_DIR / "2026-11-01.yaml"
+CURRENT_POLICY = POLICIES_DIR / "2026-12-22.yaml"
 ZERO = Decimal(0)
 # Q1 (POLICY.md): refunds waiting for approval count toward the 24-hour total.
 COUNTED_REFUND_STATUSES = frozenset({RefundStatus.COMPLETED, RefundStatus.PENDING_APPROVAL})
@@ -141,6 +141,13 @@ class GoodwillRule(_Section):
     min_days_between_grants: int = Field(gt=0)
 
 
+class ApprovalLifetimes(_Section):
+    """R5: how long a specialist's approval token and a pending approval stay valid (Q5)."""
+
+    token_ttl_hours: int = Field(gt=0)
+    pending_ttl_hours: int = Field(gt=0)
+
+
 class PolicyConfig(_Section):
     """One policy version's limits and windows (`policies/<version>.yaml`)."""
 
@@ -152,6 +159,9 @@ class PolicyConfig(_Section):
     address_change: AddressRule
     damage_claims: DamageClaimRule
     goodwill_credit: GoodwillRule
+    # None only in versions before 2026-12-22, which had no approval lifetimes; the write
+    # tools refuse to start with such a policy.
+    approvals: ApprovalLifetimes | None = None
 
 
 def load_policy(path: Path = CURRENT_POLICY) -> PolicyConfig:

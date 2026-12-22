@@ -37,6 +37,8 @@ def test_schema_creates_every_table_in_the_issue(conn: psycopg.Connection) -> No
         "customers", "addresses", "address_drafts", "products", "orders", "order_items",
         "payments", "shipments", "refunds", "approvals", "store_credits", "tickets", "reviews",
         "help_articles", "conversations", "handoffs", "feature_flags", "audit_log",
+        # Migration 0004 (#16): stored write results and one-time-code checks.
+        "tool_results", "secure_input_requests",
     }  # fmt: skip
 
 

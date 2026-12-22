@@ -2,9 +2,11 @@
 
 The agent API mints a short-lived JWT per agent (design §8.3): HS256, audience
 `relay-support-agents-mcp`, a lifetime of at most 5 minutes, and the claims `customer_id`,
-`agent`, `scopes` and `jti`. The MCP server verifies it on every request and derives the
-customer from it; no tool takes a customer ID (R11). The verified identity is available to
-tool code through `current_identity()` for the duration of one request only.
+`conversation_id`, `agent`, `scopes` and `jti`. The MCP server verifies it on every request
+and derives the customer from it; no tool takes a customer ID (R11). The conversation comes
+from the token for the same reason: the model can never choose it (approvals and tickets,
+#16). The verified identity is available to tool code through `current_identity()` for the
+duration of one request only.
 
 SECURITY-SENSITIVE (AGENTS.md, CODEOWNERS): a change here needs a line-by-line human review.
 """
@@ -25,7 +27,8 @@ ALGORITHM = "HS256"
 MAX_LIFETIME = timedelta(minutes=5)
 MIN_KEY_BYTES = 32
 CUSTOMER_ID_PREFIX = "C-"
-REQUIRED_CLAIMS = ("exp", "iat", "aud", "jti", "customer_id", "agent", "scopes")
+CONVERSATION_ID_PREFIX = "CV-"
+REQUIRED_CLAIMS = ("exp", "iat", "aud", "jti", "customer_id", "conversation_id", "agent", "scopes")
 
 
 class Scope(StrEnum):
@@ -72,12 +75,14 @@ class ScopeDeniedError(AuthError):
 
 @dataclass(frozen=True)
 class Identity:
-    """Who is calling: the customer, the agent and its scopes, from a verified token."""
+    """Who is calling: the customer, the conversation, the agent and its scopes, from a
+    verified token."""
 
     customer_id: str
     agent: AgentName
     scopes: frozenset[Scope]
     token_id: str
+    conversation_id: str
 
     def require_scope(self, scope: Scope) -> None:
         """Raise `ScopeDeniedError` unless the token has `scope`."""
@@ -130,14 +135,17 @@ def check_lifetime(claims: dict[str, Any], now: datetime) -> None:
 
 def identity_from(claims: dict[str, Any]) -> Identity:
     """Validate the custom claims strictly: unknown agents or scopes are refused."""
-    customer_id, agent, scopes, token_id = (
+    customer_id, conversation_id, agent, scopes, token_id = (
         claims["customer_id"],
+        claims["conversation_id"],
         claims["agent"],
         claims["scopes"],
         claims["jti"],
     )
     if not isinstance(customer_id, str) or not is_customer_id(customer_id):
         raise UnauthenticatedError("invalid customer_id claim")
+    if not isinstance(conversation_id, str) or not is_conversation_id(conversation_id):
+        raise UnauthenticatedError("invalid conversation_id claim")
     if not isinstance(scopes, str) or not isinstance(token_id, str) or not token_id:
         raise UnauthenticatedError("invalid scopes or jti claim")
     try:
@@ -146,6 +154,7 @@ def identity_from(claims: dict[str, Any]) -> Identity:
             agent=AgentName(agent),
             scopes=frozenset(Scope(scope) for scope in scopes.split()),
             token_id=token_id,
+            conversation_id=conversation_id,
         )
     except ValueError as error:
         raise UnauthenticatedError("unknown agent or scope") from error
@@ -153,12 +162,21 @@ def identity_from(claims: dict[str, Any]) -> Identity:
 
 def is_customer_id(value: str) -> bool:
     """`C-` followed by at least three digits."""
-    digits = value.removeprefix(CUSTOMER_ID_PREFIX)
+    return _prefixed_digits(value, CUSTOMER_ID_PREFIX, 3)
+
+
+def is_conversation_id(value: str) -> bool:
+    """`CV-` followed by at least one digit."""
+    return _prefixed_digits(value, CONVERSATION_ID_PREFIX, 1)
+
+
+def _prefixed_digits(value: str, prefix: str, min_digits: int) -> bool:
+    digits = value.removeprefix(prefix)
     return (
-        value.startswith(CUSTOMER_ID_PREFIX)
-        and len(digits) >= 3
+        value.startswith(prefix)
+        and len(digits) >= min_digits
         and digits.isascii()
-        and (digits.isdigit())
+        and digits.isdigit()
     )
 
 

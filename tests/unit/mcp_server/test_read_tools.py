@@ -14,12 +14,13 @@ from relay_support_agents.domain.audit import AuditEntry, hash_args
 from relay_support_agents.mcp_server.auth import AgentName, Identity, Scope, identity_scope
 from relay_support_agents.mcp_server.tools.base import StrictTool
 
-HELP_ONLY = Identity("C-104", AgentName.SUPPORT, frozenset({Scope.HELP_READ}), "jti-1")
+HELP_ONLY = Identity("C-104", AgentName.SUPPORT, frozenset({Scope.HELP_READ}), "jti-1", "CV-1")
 SUPPORT = Identity(
     "C-104",
     AgentName.SUPPORT,
     frozenset({Scope.ORDERS_READ, Scope.HELP_READ, Scope.ELIGIBILITY_READ}),
     "jti-2",
+    "CV-1",
 )
 
 

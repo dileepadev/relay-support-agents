@@ -74,6 +74,14 @@ Unreleased changes go here.
   - Structured JSON plus a one-line summary; masked email and phone, last 4 card digits only, the same `NOT_FOUND` for missing and someone else's data, review text inside `<tool_data>`
   - Help-center articles written from [POLICY.md](policies/POLICY.md), with every number filled from the policy file, searched with Postgres full-text search (migration 0003)
   - `make mcp` and `make dev-token` to try the server with the MCP Inspector; a tool contract snapshot in [tests/contract/](tests/contract/); a tool coverage table in [docs/tool-coverage.md](docs/tool-coverage.md)
+- The five MCP write tools in [mcp_server/tools/write.py](src/relay_support_agents/mcp_server/tools/write.py) (refs #16, [ADR 015](docs/adr/015-write-tool-mechanics.md)):
+  - `request_refund`, `cancel_order`, `update_shipping_address`, `issue_store_credit` (`actions:write`) and `escalate_to_human` (`tickets:write`), each in one transaction through the policy engine
+  - Idempotency keys with stored final results: a retry, even a concurrent one, returns the original result and never refunds twice (property and concurrency tests)
+  - Single-use approval tokens stored as hashes and bound to the refund's customer, order, items, amount and reason, with the policy re-checked at execution; approve and reject in [domain/approvals.py](src/relay_support_agents/domain/approvals.py) for the API
+  - One-time-code checks for address changes in [domain/secure_input.py](src/relay_support_agents/domain/secure_input.py): the code never reaches the MCP server or a model; `NEEDS_SECURE_INPUT` until a verified check exists
+  - The write-tools kill switch (`WRITE_TOOLS_DISABLED`), which leaves `escalate_to_human` available
+  - Tokens now carry a required `conversation_id` claim, recorded in the audit log
+  - Policy version [2026-12-22](policies/2026-12-22.yaml) with the approval lifetimes; migration 0004 (ID sequences, `tool_results`, `secure_input_requests`, `approvals.token_hash`)
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

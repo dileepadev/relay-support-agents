@@ -6,7 +6,9 @@ its own schema, migrated to head with Alembic as the owner role, and drops it af
 
 import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -16,6 +18,11 @@ from sqlalchemy import create_engine, pool
 
 from relay_support_agents.db.connection import sqlalchemy_url
 from relay_support_agents.db.migrate import upgrade_to_head
+from relay_support_agents.db.seed.fixtures import load_fixture_set, resolve_tables
+from relay_support_agents.db.seed.generate import SEED, combine, generate
+from relay_support_agents.db.seed.help import help_article_rows
+from relay_support_agents.db.seed.load import seed_database
+from relay_support_agents.domain.policy import load_policy
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 
@@ -57,3 +64,27 @@ def conn(schema: str) -> Iterator[psycopg.Connection]:
     assert DATABASE_URL
     with psycopg.connect(DATABASE_URL, autocommit=True, options=f"-csearch_path={schema}") as c:
         yield c
+
+
+@pytest.fixture
+def seeded(conn: psycopg.Connection) -> datetime:
+    """The full seed (fixtures, generated rows, help articles) in the test's schema."""
+    now = datetime.now(UTC)
+    tables = combine(load_fixture_set(), generate(SEED))
+    seed_database(conn, resolve_tables(tables, now), now, help_article_rows(load_policy(), now))
+    return now
+
+
+@pytest.fixture
+def mcp_connect(schema: str) -> Callable[[], AbstractContextManager[psycopg.Connection]]:
+    """Connections as the MCP server's role, so the tests also check its grants."""
+
+    @contextmanager
+    def connect() -> Iterator[psycopg.Connection]:
+        assert DATABASE_URL
+        options = f"-csearch_path={schema}"
+        with psycopg.connect(DATABASE_URL, autocommit=True, options=options) as c:
+            c.execute("SET ROLE relay_support_agents_mcp")
+            yield c
+
+    return connect

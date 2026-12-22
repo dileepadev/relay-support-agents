@@ -69,7 +69,7 @@ LIMIT %(limit)s
 REFUNDS = """
 SELECT r.amount, r.status, r.created_at
 FROM refunds r JOIN orders o ON o.id = r.order_id
-WHERE o.customer_id = %s
+WHERE o.customer_id = %s AND r.id IS DISTINCT FROM %s
 """
 
 
@@ -125,13 +125,15 @@ def search_help(conn: psycopg.Connection, query: str, limit: int) -> list[Row]:
     return _all(conn, HELP_SEARCH, {"query": query, "limit": limit})
 
 
-def fetch_refund_records(conn: psycopg.Connection, customer_id: str) -> list[RefundRecord]:
-    """All of the customer's refunds, for the R4 24-hour total."""
+def fetch_refund_records(
+    conn: psycopg.Connection, customer_id: str, exclude_refund: str | None = None
+) -> list[RefundRecord]:
+    """The customer's refunds for the R4 24-hour total, optionally without one of them."""
     return [
         RefundRecord(
             amount=row["amount"], status=RefundStatus(row["status"]), created_at=row["created_at"]
         )
-        for row in _all(conn, REFUNDS, (customer_id,))
+        for row in _all(conn, REFUNDS, (customer_id, exclude_refund))
     ]
 
 
@@ -169,9 +171,17 @@ def to_item(row: Row) -> OrderItem:
 
 
 def fetch_refund_facts(
-    conn: psycopg.Connection, customer_id: str, order_id: str, item_ids: tuple[str, ...]
+    conn: psycopg.Connection,
+    customer_id: str,
+    order_id: str,
+    item_ids: tuple[str, ...],
+    exclude_refund: str | None = None,
 ) -> RefundFacts | None:
-    """The facts for a refund, or None if the order or any item isn't the customer's."""
+    """The facts for a refund, or None if the order or any item isn't the customer's.
+
+    `exclude_refund` leaves a pending refund out of the 24-hour total when it is the one
+    being executed.
+    """
     customer = fetch_customer(conn, customer_id)
     order = fetch_order(conn, customer_id, order_id)
     if customer is None or order is None:
@@ -183,7 +193,7 @@ def fetch_refund_facts(
         customer=Customer(id=customer["id"], fraud_flag=customer["fraud_flag"]),
         order=to_order(order),
         items=tuple(to_item(items[item_id]) for item_id in item_ids),
-        refunds=tuple(fetch_refund_records(conn, customer_id)),
+        refunds=tuple(fetch_refund_records(conn, customer_id, exclude_refund)),
     )
 
 
