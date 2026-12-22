@@ -23,6 +23,7 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    git clone https://github.com/<your-username>/relay-support-agents.git
    cd relay-support-agents
    cp .env.example .env   # add your own API keys; never commit .env
+                          # LLM_MODE=replay uses recorded responses and costs nothing
    make setup             # install dependencies and pre-commit hooks
    make up                # start Postgres (and the API, MCP server and web app)
    make seed              # build the synthetic store database

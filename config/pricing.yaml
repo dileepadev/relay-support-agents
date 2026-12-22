@@ -1,0 +1,45 @@
+# Model prices in USD per million tokens. The LLM client computes cost from each response's
+# `usage` with these numbers; no price is hardcoded in code (AGENTS.md).
+#
+# Source: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-22).
+# Re-check before publishing any cost number (design §17).
+#
+# - `provider` tells the client which adapter serves the model.
+# - `output` also prices thinking tokens: they are billed as output.
+# - `cache_write_5m` / `cache_write_1h` price prompt-cache writes; `cache_read` prices cache hits.
+# - `long_context` (optional) replaces the prices when the whole prompt (input + cache reads
+#   + cache writes) is longer than `above_input_tokens`.
+#
+# OpenAI models (the user simulator) are added when SIMULATOR_MODEL is chosen, with their
+# own source and checked date. A model without a price here can't be called.
+checked: "2026-12-22"
+source: https://platform.claude.com/docs/en/about-claude/pricing
+models:
+  claude-opus-5-5:
+    provider: anthropic
+    input: "4.00"
+    output: "20.00"
+    cache_write_5m: "5.00"
+    cache_write_1h: "8.00"
+    cache_read: "0.20"
+  claude-sonnet-5-5:
+    provider: anthropic
+    input: "2.00"
+    output: "10.00"
+    cache_write_5m: "2.50"
+    cache_write_1h: "4.00"
+    cache_read: "0.10"
+  claude-haiku-5-5:
+    provider: anthropic
+    input: "0.10"
+    output: "0.50"
+    cache_write_5m: "0.125"
+    cache_write_1h: "0.20"
+    cache_read: "0.01"
+    long_context:
+      above_input_tokens: 100000
+      input: "0.50"
+      output: "2.50"
+      cache_write_5m: "0.625"
+      cache_write_1h: "1.00"
+      cache_read: "0.05"

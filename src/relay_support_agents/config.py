@@ -2,11 +2,12 @@
 
 Values are read from environment variables (or a local `.env` file); nothing here has a
 hardcoded default for a model ID, budget or limit. `.env.example` lists every variable
-(design Appendix G). Model prices are added with the LLM client (#10).
+(design Appendix G). Model prices live in `config/pricing.yaml` (`PRICING_FILE`).
 """
 
 from decimal import Decimal
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import Field, PostgresDsn, SecretStr
@@ -20,7 +21,17 @@ class AgentMode(StrEnum):
     SINGLE = "single"
 
 
+class LlmMode(StrEnum):
+    """How the LLM client reaches providers. Replay is free: it never calls a provider."""
+
+    LIVE = "live"
+    RECORD = "record"
+    REPLAY = "replay"
+
+
 PositiveInt = Annotated[int, Field(gt=0)]
+NonNegativeInt = Annotated[int, Field(ge=0)]
+PositiveSeconds = Annotated[float, Field(gt=0)]
 PositiveUsd = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
 ModelId = Annotated[str, Field(min_length=1)]
 
@@ -48,6 +59,16 @@ class Settings(BaseSettings):
     escalation_model: ModelId
     simulator_model: str | None = None
     judge_model: str | None = None
+    router_fallback_model: str | None = None
+    support_fallback_model: str | None = None
+    actions_fallback_model: str | None = None
+    escalation_fallback_model: str | None = None
+
+    llm_mode: LlmMode
+    llm_timeout_seconds: PositiveSeconds
+    llm_max_retries: NonNegativeInt
+    llm_recordings_dir: Path = Path("evals/recordings")
+    pricing_file: Path = Path("config/pricing.yaml")
 
     max_tool_calls_per_turn: PositiveInt
     max_handoffs_per_turn: PositiveInt
