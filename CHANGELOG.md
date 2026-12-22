@@ -46,6 +46,11 @@ Unreleased changes go here.
   - [db/schema.sql](./src/relay_support_agents/db/schema.sql) - the day-1 Postgres schema for all 18 tables in design §9, with ID formats, status enums, the R3 refund cap and unique idempotency keys as constraints
   - [customers_v0.yaml](./src/relay_support_agents/db/seed/fixtures/customers_v0.yaml) - five hand-made customers covering the R1–R10 boundaries, with times relative to the seed run, plus a poisoned review, order note and address line
   - A typed fixture loader, unit tests for every boundary, and integration tests that load the fixtures into Postgres 16 (CI now runs a Postgres service)
+- Model-agnostic LLM client in [src/relay_support_agents/llm/](src/relay_support_agents/llm/) (refs #10):
+  - Anthropic and OpenAI adapters; model IDs per role and an optional same-provider fallback model from `.env`
+  - Prices in [config/pricing.yaml](config/pricing.yaml); cost from each response's `usage`, including cache reads, cache writes and thinking tokens
+  - Strict tool schemas, structured output, prompt caching for the stable prefix, `stop_reason` checks, and no sampling parameters or forced tool choice
+  - Record and replay of raw responses (`LLM_MODE=replay` is free and the default in `.env.example`); unit tests fail on any network access
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

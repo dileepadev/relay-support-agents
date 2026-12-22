@@ -22,6 +22,9 @@ VALID_ENV = {
     "DAILY_BUDGET_USD": "10",
     "WRITE_TOOLS_ENABLED": "true",
     "AGENT_ENABLED": "true",
+    "LLM_MODE": "replay",
+    "LLM_TIMEOUT_SECONDS": "60",
+    "LLM_MAX_RETRIES": "2",
 }
 
 
@@ -45,7 +48,10 @@ def test_settings_read_from_environment(env: dict[str, str]) -> None:
     assert settings.write_tools_enabled is True
 
 
-@pytest.mark.parametrize("missing", ["ROUTER_MODEL", "MAX_HANDOFFS_PER_TURN", "AGENT_ENABLED"])
+@pytest.mark.parametrize(
+    "missing",
+    ["ROUTER_MODEL", "MAX_HANDOFFS_PER_TURN", "AGENT_ENABLED", "LLM_MODE", "LLM_TIMEOUT_SECONDS"],
+)
 def test_model_ids_limits_and_switches_have_no_defaults(
     env: dict[str, str], monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:
