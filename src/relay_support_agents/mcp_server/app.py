@@ -4,14 +4,15 @@
 request verifies the bearer token, applies the per-token rate limit and makes the identity
 current for the tool code. The token itself is removed from the request before the SDK
 sees it, so nothing downstream can read or forward it. The SDK's transport security checks
-the `Origin` and `Host` headers. The tools land in #15 and #16.
+the `Origin` and `Host` headers. The tools are in `tools/` (read tools #15, write tools #16).
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.tools.base import Tool
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -37,9 +38,11 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def build_server() -> MCPServer:
-    """The MCP server with the customer-facing tools (none yet: #15, #16)."""
-    return MCPServer(SERVER_NAME, instructions="Harbor & Pine customer support tools.")
+def build_server(tools: Sequence[Tool] = ()) -> MCPServer:
+    """The MCP server with the given customer-facing tools."""
+    return MCPServer(
+        SERVER_NAME, instructions="Harbor & Pine customer support tools.", tools=list(tools)
+    )
 
 
 class AuthMiddleware:
