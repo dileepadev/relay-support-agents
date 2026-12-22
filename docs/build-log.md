@@ -16,6 +16,19 @@ Entry template:
 
 ---
 
+## 2026-12-22: Phase 1 stack A, foundations (#10, #11, #12, #13, #14)
+
+- Asked: continue with Phase 1 as two stacks; build stack A (LLM client, migrations and seed, policy engine, audit log, MCP auth) with no paid model calls at all.
+- Agent got wrong:
+  - The integration `conftest.py` marked every collected test, not only its own folder's, so without `TEST_DATABASE_URL` all unit tests were skipped and `make test` still exited 0.
+  - A hand-calculated cost in a test was wrong ($0.0333 instead of $0.0253); the test failed until the arithmetic was redone.
+  - Assumed the MCP SDK's `FastMCP`; SDK 2.x renamed it `MCPServer`, and the stateless 2026-07-28 transport needs the `_meta` envelope and the `Mcp-Method` and `Mcp-Name` headers.
+  - Design §17 lists Sonnet 5.5 cached reads at $0.20 per million tokens; the official pricing page (checked 2026-12-22) says $0.10. `config/pricing.yaml` uses the page; the design table is not edited.
+- Caught by: a coverage drop from 99% to 88% with 132 tests skipped; the failing test; the SDK's import error and 400 responses in a local probe; comparing with the pricing page.
+- Verified: `make lint test` on every branch; the integration tests (seed, roles, audit chain, concurrent appends) pass against a throwaway Postgres 16; `make seed` twice gives the same dataset hash; 100% branch coverage on `domain/policy.py`; unit tests fail on any socket connection, so nothing called a provider.
+- Not delegated: the six policy decisions were the maintainer's (accepted suggestions); `auth.py`, `policy.py`, `audit.py`, `policies/` and the CI workflow wait for line-by-line review.
+- Lesson: a pytest hook in a folder's `conftest.py` still sees every collected test, so filter by path; check the installed SDK's API before writing against a design sketch.
+
 ## 2026-12-22: Phase 0 as a stack of PRs (#4, #5, #6, #7, #8)
 
 - Asked: complete Phase 0 (#2) as one stack of PRs to `main`, update the issues, set the issue types and fields as in verity-rag, and link each PR to its issue.
