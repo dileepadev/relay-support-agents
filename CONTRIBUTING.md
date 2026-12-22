@@ -5,7 +5,7 @@ Thank you for your interest in contributing to [Relay Support Agents](https://gi
 Relay Support Agents is safety-first and evaluation-driven: authorization and policy live in code, not prompts, and every change to agents, tools, prompts or policies has to show its effect on the scenario and red-team suites. Read [docs/design.md](docs/design.md) and [docs/engineering-standards.md](docs/engineering-standards.md) before starting a larger change.
 
 > [!Note]
-> Relay Support Agents is in early development. The Python tooling (`uv`, `make` targets, CI) is being set up in [#5](https://github.com/dileepadev/relay-support-agents/issues/5); until it lands, some commands below won't work yet.
+> Relay Support Agents is in early development. `make setup`, `make up`, `make lint` and `make test` work now; `make seed`, `make eval-smoke`, `make eval-agent`, `make verify-audit` and `make run` are stubs that print the issue that implements them. Run `make help` to list the targets.
 
 ## Getting Started
 
