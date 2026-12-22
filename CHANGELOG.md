@@ -82,6 +82,14 @@ Unreleased changes go here.
   - The write-tools kill switch (`WRITE_TOOLS_DISABLED`), which leaves `escalate_to_human` available
   - Tokens now carry a required `conversation_id` claim, recorded in the audit log
   - Policy version [2026-12-22](policies/2026-12-22.yaml) with the approval lifetimes; migration 0004 (ID sequences, `tool_results`, `secure_input_requests`, `approvals.token_hash`)
+- The eval harness in [evals/](evals/) and `make eval-agent` (refs #17):
+  - The scenario schema (design Appendix A) with reference checks against the fixtures and the tool catalog
+  - A fresh, migrated and seeded schema per trial; tool calls go through the real MCP app in process, with a signed token per agent and call
+  - The user simulator (Appendix D prompt, `SIMULATOR` role) and a free `echo` stand-in that only checks the harness; failed simulator runs are marked invalid and reported apart
+  - The harness plays the specialist with the scenario's approver decision
+  - Deterministic grading: end state, required and forbidden tools, route, confirmation before writes, agent path and handoffs per turn
+  - pass^k (`C(c, k) / C(n, k)`) with pass^1 to pass^4, run metadata (git SHA, working tree, config hash, suite and policy versions, models), cost and turns, a concurrency limit and a per-trial cache
+  - A `noop` floor agent, so `make eval-agent AGENT=noop SIMULATOR=echo` runs the harness end to end at no cost
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

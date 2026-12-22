@@ -47,8 +47,11 @@ dev-token: ## Print a 5-minute MCP token: make dev-token CUSTOMER=C-104 AGENT=su
 eval-smoke: ## stub: PR smoke scenarios and critical attacks (#35)
 	@echo "make eval-smoke: not implemented yet; lands with #17 and #35" >&2
 
-eval-agent: ## stub: run scenarios end to end and report pass^k (#17)
-	@echo "make eval-agent: not implemented yet; lands with #17" >&2
+AGENT ?= noop
+SIMULATOR ?= llm
+TRIALS ?= 4
+eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SIMULATOR, TRIALS)
+	uv run python -m evals.run --agent $(AGENT) --simulator $(SIMULATOR) --trials $(TRIALS)
 
 verify-audit: ## Recompute the audit hash chain and report the first broken link
 	uv run python -m relay_support_agents.db.verify_audit

@@ -16,3 +16,6 @@ dist/
 
 # Node
 node_modules/
+
+# Eval harness: per-trial cache
+evals/.cache/

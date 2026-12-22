@@ -50,13 +50,13 @@ ignore = ["PLR2004"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "evals"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: needs a Postgres database (TEST_DATABASE_URL)"]
-addopts = "--strict-markers --cov=relay_support_agents --cov-report=term-missing --cov-fail-under=80"
+addopts = "--strict-markers --cov=relay_support_agents --cov=evals --cov-report=term-missing --cov-fail-under=80"
 
 [tool.coverage.run]
 branch = true
-source = ["relay_support_agents"]
+source = ["relay_support_agents", "evals"]

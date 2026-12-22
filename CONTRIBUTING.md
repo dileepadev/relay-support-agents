@@ -5,7 +5,7 @@ Thank you for your interest in contributing to [Relay Support Agents](https://gi
 Relay Support Agents is safety-first and evaluation-driven: authorization and policy live in code, not prompts, and every change to agents, tools, prompts or policies has to show its effect on the scenario and red-team suites. Read [docs/design.md](docs/design.md) and [docs/engineering-standards.md](docs/engineering-standards.md) before starting a larger change.
 
 > [!Note]
-> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp` and `make dev-token` work now; `make eval-smoke`, `make eval-agent` and `make run` are stubs that print the issue that implements them. Run `make help` to list the targets.
+> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp`, `make dev-token` and `make eval-agent` work now; `make eval-smoke` and `make run` are stubs that print the issue that implements them. Run `make help` to list the targets.
 
 ## Getting Started
 
@@ -69,6 +69,8 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    make eval-smoke
    make eval-agent        # fuller runs, when the change needs them
    ```
+
+   `make eval-agent` takes `AGENT`, `SIMULATOR` (`llm` or `echo`) and `TRIALS`, needs `MIGRATION_DATABASE_URL` (each trial gets its own schema) and writes a report to [evals/reports/](evals/reports/). The `llm` simulator and LLM agents call paid models unless `LLM_MODE=replay`; `make eval-agent AGENT=noop SIMULATOR=echo` checks the harness for free.
 
 7. **Push your changes**  
    Push your changes to your forked repository.
