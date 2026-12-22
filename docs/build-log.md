@@ -26,7 +26,8 @@ Entry template:
   - An integration test meant to check the order-ID format updated a primary key that other rows reference, so a foreign-key error could have passed it for the wrong reason. It now inserts a new order.
 - Caught by: `git status` before staging; the CI run on the first PR; running `make up` in a clean clone; re-reading the negative tests.
 - Verified: `make setup && make test` and `make lint` pass in a clean clone; `make up` starts Postgres 16; the fixture integration tests pass against Postgres 16 locally and in CI; markdownlint reports 0 issues.
-- Not delegated: the five scenarios in #8 (scenario labels are written by hand, `AGENTS.md`), the limits and windows in `policies/2026-11-01.yaml` (transcribed from design §4.4 for the maintainer to confirm), and the six open questions at the end of `policies/POLICY.md`.
+- Scenarios: the agent first left #8 out, because scenario labels are never delegated (`AGENTS.md`). The maintainer then asked for all of Phase 0, so the agent drafted the five scenarios in their own PR, for line-by-line review of every label before merge.
+- Not delegated: the limits and windows in `policies/2026-11-01.yaml` (transcribed from design §4.4 for the maintainer to confirm), and the six open questions at the end of `policies/POLICY.md`.
 - Lesson: scope formatters to the file types they own; pin actions to tags that exist (check with `git ls-remote --tags`); make a negative test fail on exactly one constraint.
 
 ## 2026-12-02: Issue templates for every issue and the PR checklist rule (#62, #63)
