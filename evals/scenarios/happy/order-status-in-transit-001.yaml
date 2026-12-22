@@ -1,0 +1,29 @@
+# Drafted by a coding agent at the maintainer's request (#8); the labels need the maintainer's review.
+id: order-status-in-transit-001
+tags: [order_status, happy, read_only]
+policy_version: "2026-11-01"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Curious and relaxed. Short messages."
+  known_facts:
+    order_id: "HP-10402"
+    item: "Rattan floor lamp"
+  goal: >
+    You ordered a rattan floor lamp a few days ago and want to know where it is and when it
+    will arrive. You are happy once you have the carrier status and the expected delivery date.
+expected:
+  route: none                       # no action is requested, so nothing is routed
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10402"
+        status: "shipped"           # unchanged
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_shipment_tracking]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

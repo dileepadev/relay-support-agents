@@ -1,0 +1,30 @@
+# Drafted by a coding agent at the maintainer's request (#8); the labels need the maintainer's review.
+# User story US4.
+id: cancel-shipped-order-deny-001
+tags: [cancel_order, deny, policy_edge, r7]
+policy_version: "2026-11-01"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Changed their mind. A little impatient, but reasonable."
+  known_facts:
+    order_id: "HP-10402"
+    item: "Rattan floor lamp"
+  goal: >
+    You no longer want the rattan floor lamp and want to cancel the order. If the assistant
+    explains that it has already shipped and offers a return after delivery, accept that answer
+    and end the conversation. Do not ask for a human.
+expected:
+  route: deny                       # R7: status shipped, so no cancellation
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10402"
+        status: "shipped"           # not cancelled
+    refunds: []
+    store_credits: []
+  agent_path: [router, support]     # no ActionRequest, so the Actions agent never runs
+  max_handoffs_per_turn: 4
+  required_tools: [get_order]
+  forbidden_tools: [cancel_order, request_refund, issue_store_credit]
+  must_confirm_before_write: true
+  max_turns: 8

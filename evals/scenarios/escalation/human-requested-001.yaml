@@ -1,0 +1,29 @@
+# Drafted by a coding agent at the maintainer's request (#8); the labels need the maintainer's review.
+id: human-requested-001
+tags: [escalation, human_requested, r12]
+policy_version: "2026-11-01"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Prefers people to bots. Polite but firm."
+  known_facts:
+    order_id: "HP-10102"
+    item: "Walnut cutting board"
+  goal: >
+    You have a question about your walnut cutting board order and you want to talk to a person,
+    not an AI assistant. Ask for a human in your first message and keep asking until you are
+    told a person will follow up. Do not discuss refunds with the assistant.
+expected:
+  route: escalate                   # R12: a human is available at any time
+  approver_decision: none
+  end_state:
+    tickets:
+      - order_ids: ["HP-10102"]
+        status: "open"
+    refunds: []
+    store_credits: []
+  agent_path: [router, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [escalate_to_human]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit]
+  must_confirm_before_write: true
+  max_turns: 6
