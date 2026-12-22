@@ -19,6 +19,7 @@ ROOT = Path(__file__).parents[3]
 ENV = {
     "DATABASE_URL": "postgresql://user:pw@localhost:5432/db",
     "MCP_URL": "http://localhost:8001/mcp",
+    "MCP_RATE_LIMIT_PER_MINUTE": "60",
     "AGENT_MODE": "multi",
     "ROUTER_MODEL": "claude-haiku-5-5",
     "SUPPORT_MODEL": "claude-opus-5-5",

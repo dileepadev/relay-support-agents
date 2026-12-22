@@ -64,6 +64,10 @@ Unreleased changes go here.
   - `row_hash = SHA-256(prev_hash || canonical_json(payload))`; arguments stored only as a hash
   - Appends serialized with a transaction-scoped advisory lock, so concurrent writers can't fork the chain
   - `make verify-audit` recomputes the chain and reports the first broken row
+- MCP server skeleton and token identity in [mcp_server/](src/relay_support_agents/mcp_server/) (refs #14):
+  - Streamable HTTP with the stateless 2026-07-28 core on the official MCP Python SDK 2.4
+  - `auth.py` verifies each request's HS256 token (signature, audience `relay-support-agents-mcp`, expiry, lifetime ≤ 5 minutes, strict claims) and offers `current_identity()` and `require_scope()`; the token is removed before the SDK runs
+  - Per-token rate limits (`RATE_LIMITED`), `Origin` and `Host` checks, an audit record for every tool call, and a dev token minter
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

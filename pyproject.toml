@@ -9,10 +9,12 @@ dependencies = [
     "alembic>=1.20.1",
     "anthropic>=2.24.0",
     "faker>=40.83.0",
+    "mcp>=2.4.0",
     "openai>=3.74.1",
     "psycopg[binary]>=3.3.10",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
     "pyyaml>=6.0.5",
     "sqlalchemy>=2.1.10",
 ]
@@ -43,7 +45,7 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "RUF", "T20", "S
 ignore = ["PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
 python_version = "3.12"
