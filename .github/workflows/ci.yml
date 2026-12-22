@@ -50,3 +50,5 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
         run: uv run pytest
+      - name: Policy engine branch coverage (100%)
+        run: uv run coverage report --include="src/relay_support_agents/domain/policy.py" --fail-under=100

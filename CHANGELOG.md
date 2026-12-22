@@ -56,6 +56,10 @@ Unreleased changes go here.
   - A deterministic seed generator ([generate.py](src/relay_support_agents/db/seed/generate.py), Faker with a fixed seed): 300 customers, about 1,500 orders and 200 products, plus the hand-made fixtures
   - A sixth fixture customer, C-106, whose order ships in two parcels (design §8.1)
   - `make migrate` and `make seed`; tests pin the dataset hash and show that two seeds build the same database
+- Policy engine in [domain/policy.py](src/relay_support_agents/domain/policy.py) (refs #12):
+  - Pure decisions for refunds, cancellations, address changes, damage and missing-item claims, and goodwill credit, with route, rule IDs, a reason code, customer-safe text and the policy version
+  - The six open questions in [POLICY.md](policies/POLICY.md) are now decisions, implemented in the engine
+  - Unit tests for every boundary, `hypothesis` property tests, and a 100% branch-coverage gate in `make test` and CI
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:
