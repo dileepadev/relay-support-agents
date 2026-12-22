@@ -38,6 +38,10 @@ Unreleased changes go here.
   - [docker-compose.yml](./docker-compose.yml) with PostgreSQL 16, and [.env.example](./.env.example) from design Appendix G
   - 12-factor settings with no hardcoded model IDs, budgets or limits, and structured JSON logging with request and trace IDs
   - [CI](./.github/workflows/ci.yml) (lint, types, markdownlint, unit tests) and [Dependabot](./.github/dependabot.yml) version updates for uv and GitHub Actions
+- Store policy and permissions, designed before the agents (refs #6):
+  - [policies/POLICY.md](./policies/POLICY.md) - rules R1–R12 with examples, edge cases, the refund evaluation order and open questions for the maintainer
+  - [policies/2026-11-01.yaml](./policies/2026-11-01.yaml) - return window, auto-approve and approval limits, damage-report window, goodwill credit limit and frequency
+  - [policies/PERMISSIONS.md](./policies/PERMISSIONS.md) - the 12-tool catalog, scopes, per-agent permissions, context views and the four handoff contracts, with no free-text fields
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

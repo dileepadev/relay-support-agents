@@ -1,0 +1,30 @@
+# Harbor & Pine store policy: limits and windows (design §4.4).
+# The rules themselves are in POLICY.md and are enforced by domain/policy.py (#12).
+# A human chooses every number here (AGENTS.md). A change is a new policy_version file, never an edit
+# in place: every decision and audit record names the version it used.
+# Money is a string so it parses exactly as a Decimal.
+
+policy_version: "2026-11-01"
+store: "Harbor & Pine"
+currency: "USD"
+
+refunds:
+  return_window_days: 30          # R1: refunds only within 30 days of delivery
+  aggregate_window_hours: 24      # R4/R5: the window for the customer's refund total
+  auto_approve_limit: "50.00"     # R4: 24-hour total (including this refund) <= this -> auto
+  approval_limit: "500.00"        # R5: > auto_approve_limit and <= this -> specialist approval; R6: above -> escalate
+
+cancellation:
+  allowed_order_statuses: [placed, paid]          # R7: only before shipment
+
+address_change:
+  allowed_order_statuses: [placed, paid]          # R8: only before fulfillment
+  requires_one_time_code: true                    # R8: verified through the secure-input round trip
+
+damage_claims:
+  report_window_days: 14          # R9: damaged or missing items reported within 14 days of delivery
+  requires_photo_evidence: true   # R9: simulated flag on the claim
+
+goodwill_credit:
+  max_amount: "15.00"             # R10: store credit per grant
+  min_days_between_grants: 90     # R10: at most once per 90 days per customer
