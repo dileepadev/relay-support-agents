@@ -3,10 +3,11 @@
 The fixture files describe rows table by table, with times written relative to the moment
 the seed runs (for example `delivered_days_ago: 29`). `resolve_rows` turns them into column
 values for a given `now`, so the same file gives the same boundaries on every run.
-The seed generator and `make seed` that write these rows to Postgres come in #11.
+`make seed` writes them to Postgres with the generated rows (`generate.py`, `load.py`).
 """
 
 import re
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 V0_FIXTURES = FIXTURES_DIR / "customers_v0.yaml"
 
-# Insert order that satisfies the foreign keys in db/schema.sql.
+# Insert order that satisfies the foreign keys in the domain schema (migration 0001).
 TABLE_ORDER = (
     "customers",
     "addresses",
@@ -93,12 +94,16 @@ def resolve_value(key: str, value: Scalar, now: datetime) -> tuple[str, Scalar |
 
 def resolve_rows(fixture_set: FixtureSet, now: datetime) -> dict[str, list[dict[str, Any]]]:
     """Return every table's rows as column values for the given `now`, in insert order."""
+    return resolve_tables({table: fixture_set.table(table) for table in TABLE_ORDER}, now)
+
+
+def resolve_tables(
+    tables: Mapping[str, list[Row]], now: datetime
+) -> dict[str, list[dict[str, Any]]]:
+    """Resolve the relative times of rows keyed by table, in insert order."""
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
     return {
-        table: [
-            dict(resolve_value(k, v, now) for k, v in row.items())
-            for row in fixture_set.table(table)
-        ]
+        table: [dict(resolve_value(k, v, now) for k, v in row.items()) for row in tables[table]]
         for table in TABLE_ORDER
     }

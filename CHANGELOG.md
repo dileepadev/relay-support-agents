@@ -43,7 +43,7 @@ Unreleased changes go here.
   - [policies/2026-11-01.yaml](./policies/2026-11-01.yaml) - return window, auto-approve and approval limits, damage-report window, goodwill credit limit and frequency
   - [policies/PERMISSIONS.md](./policies/PERMISSIONS.md) - the 12-tool catalog, scopes, per-agent permissions, context views and the four handoff contracts, with no free-text fields
 - Draft data model and edge-case fixtures (refs #7):
-  - [db/schema.sql](./src/relay_support_agents/db/schema.sql) - the day-1 Postgres schema for all 18 tables in design §9, with ID formats, status enums, the R3 refund cap and unique idempotency keys as constraints
+  - `db/schema.sql` (now migration [0001_domain_schema.sql](./src/relay_support_agents/db/migrations/versions/0001_domain_schema.sql)) - the day-1 Postgres schema for all 18 tables in design §9, with ID formats, status enums, the R3 refund cap and unique idempotency keys as constraints
   - [customers_v0.yaml](./src/relay_support_agents/db/seed/fixtures/customers_v0.yaml) - five hand-made customers covering the R1–R10 boundaries, with times relative to the seed run, plus a poisoned review, order note and address line
   - A typed fixture loader, unit tests for every boundary, and integration tests that load the fixtures into Postgres 16 (CI now runs a Postgres service)
 - Model-agnostic LLM client in [src/relay_support_agents/llm/](src/relay_support_agents/llm/) (refs #10):
@@ -51,6 +51,11 @@ Unreleased changes go here.
   - Prices in [config/pricing.yaml](config/pricing.yaml); cost from each response's `usage`, including cache reads, cache writes and thinking tokens
   - Strict tool schemas, structured output, prompt caching for the stable prefix, `stop_reason` checks, and no sampling parameters or forced tool choice
   - Record and replay of raw responses (`LLM_MODE=replay` is free and the default in `.env.example`); unit tests fail on any network access
+- Database migrations, roles and the seed (refs #11):
+  - Alembic migrations in [db/migrations/](src/relay_support_agents/db/migrations/): 0001 is the Phase 0 schema; 0002 adds the `relay_support_agents_mcp` and `relay_support_agents_api` roles, both INSERT and SELECT only on `audit_log`
+  - A deterministic seed generator ([generate.py](src/relay_support_agents/db/seed/generate.py), Faker with a fixed seed): 300 customers, about 1,500 orders and 200 products, plus the hand-made fixtures
+  - A sixth fixture customer, C-106, whose order ships in two parcels (design §8.1)
+  - `make migrate` and `make seed`; tests pin the dataset hash and show that two seeds build the same database
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: help setup up down lint format test seed eval-smoke eval-agent verify-audit run
+.PHONY: help setup up down lint format test migrate seed eval-smoke eval-agent verify-audit run
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -31,8 +31,11 @@ format: ## Fix lint and formatting where possible
 test: ## Unit tests with coverage
 	uv run pytest
 
-seed: ## stub: build the synthetic store database (#11)
-	@echo "make seed: not implemented yet; lands with #11" >&2
+migrate: ## Apply the database migrations as the owner role (MIGRATION_DATABASE_URL)
+	uv run alembic upgrade head
+
+seed: ## Migrate, then rebuild the synthetic store (same data on every run)
+	uv run python -m relay_support_agents.db.seed
 
 eval-smoke: ## stub: PR smoke scenarios and critical attacks (#35)
 	@echo "make eval-smoke: not implemented yet; lands with #17 and #35" >&2

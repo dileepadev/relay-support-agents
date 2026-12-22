@@ -1,6 +1,5 @@
--- Draft Postgres schema for Relay Support Agents (design §9). Synthetic data only.
--- This is the day-1 draft that the fixtures and first scenarios are written against (#7).
--- Alembic migrations, the database roles and the seed generator replace it in #11.
+-- Migration 0001: the domain schema (design §9), from the Phase 0 draft (#7). Synthetic data only.
+-- Never edit an applied migration: add a new one.
 -- Columns marked "untrusted" hold text that customers or third parties wrote: it may contain
 -- injection payloads and is only ever shown to a model inside <tool_data> (design §8.5).
 
