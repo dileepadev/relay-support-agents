@@ -1,0 +1,82 @@
+# Harbor & Pine help center, written from policies/POLICY.md (the reviewed source) for
+# search_help_center (#15). Synthetic store; no real company or personal data.
+# Numbers are placeholders filled from the policy file the seed uses, so an article can never
+# disagree with the policy engine: {return_window_days}, {auto_approve_limit},
+# {approval_limit}, {report_window_days}, {goodwill_max}, {goodwill_days}.
+# These articles explain the policy; they never decide a case. check_refund_eligibility does.
+
+articles:
+  - id: HA-1
+    slug: returns-and-refunds
+    title: Returns and refunds
+    body: >
+      You can ask for a refund within {return_window_days} days of delivery. Orders that
+      haven't been delivered yet can't be refunded; you can cancel them before they ship
+      instead. Items marked final sale can't be refunded. A refund can't be more than what
+      you paid for the items, minus anything already refunded on them, and it always goes
+      back to your original payment method.
+
+  - id: HA-2
+    slug: how-refunds-are-approved
+    title: How refunds are approved
+    body: >
+      If your refunds in the last 24 hours, including this one, add up to
+      {auto_approve_limit} or less, the refund happens right away. Above that and up to
+      {approval_limit}, a support specialist reviews and approves it, usually within a day.
+      Larger refunds, and some accounts under review, are handled by a person who will
+      follow up with you.
+
+  - id: HA-3
+    slug: damaged-or-missing-items
+    title: Damaged or missing items
+    body: >
+      Tell us about a damaged or missing item within {report_window_days} days of delivery.
+      For a damaged item we need a photo before the claim can go ahead. You can choose a
+      refund or a replacement; a replacement is arranged by a support specialist.
+
+  - id: HA-4
+    slug: cancel-an-order
+    title: Cancel an order
+    body: >
+      You can cancel an order while it is placed or paid, before it ships. Once an order has
+      shipped it can't be cancelled, but you can return it after delivery under our returns
+      policy.
+
+  - id: HA-5
+    slug: change-shipping-address
+    title: Change your shipping address
+    body: >
+      You can change the shipping address of an order while it is placed or paid, before it
+      is fulfilled. To protect your account we send you a one-time code, which you enter in a
+      secure field. Support assistants never see the code.
+
+  - id: HA-6
+    slug: goodwill-store-credit
+    title: Goodwill store credit
+    body: >
+      When something went wrong with an order, we may offer goodwill store credit of up to
+      {goodwill_max}, at most once every {goodwill_days} days. Store credit is a gesture of
+      goodwill; it never replaces a refund you are entitled to.
+
+  - id: HA-7
+    slug: track-your-order
+    title: Track your order
+    body: >
+      Once your order ships, you can see the carrier, the tracking number and the estimated
+      delivery date for each parcel. A large order can ship in several parcels that arrive on
+      different days.
+
+  - id: HA-8
+    slug: your-account-and-privacy
+    title: Your account and privacy
+    body: >
+      Support can only see and act on the orders of the account you are signed in to. We
+      show only the last 4 digits of your payment card, and your email and phone number
+      appear masked.
+
+  - id: HA-9
+    slug: talk-to-a-person
+    title: Talk to a person
+    body: >
+      Our chat assistant is an AI. You can ask for a person at any time, and a support
+      specialist will pick up your case with a summary of the conversation so far.

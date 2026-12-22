@@ -35,8 +35,14 @@ MICROSECOND = timedelta(microseconds=1)
 Rows = Mapping[str, list[dict[str, Any]]]
 
 
-def seed_database(conn: psycopg.Connection, rows: Rows, now: datetime) -> None:
-    """Replace every table's contents with `rows` (already resolved for `now`)."""
+def seed_database(
+    conn: psycopg.Connection,
+    rows: Rows,
+    now: datetime,
+    help_articles: list[dict[str, Any]] | None = None,
+) -> None:
+    """Replace every table's contents with `rows` (already resolved for `now`) and the help
+    center articles."""
     with conn.transaction():
         names = sql.SQL(", ").join(map(sql.Identifier, ALL_TABLES))
         conn.execute(sql.SQL("TRUNCATE {} RESTART IDENTITY CASCADE").format(names))
@@ -47,6 +53,7 @@ def seed_database(conn: psycopg.Connection, rows: Rows, now: datetime) -> None:
             for name in FEATURE_FLAGS
         ]
         insert_rows(conn, "feature_flags", flags)
+        insert_rows(conn, "help_articles", help_articles or [])
 
 
 def insert_rows(conn: psycopg.Connection, table: str, rows: list[dict[str, Any]]) -> None:

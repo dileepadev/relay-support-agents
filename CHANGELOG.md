@@ -68,6 +68,12 @@ Unreleased changes go here.
   - Streamable HTTP with the stateless 2026-07-28 core on the official MCP Python SDK 2.4
   - `auth.py` verifies each request's HS256 token (signature, audience `relay-support-agents-mcp`, expiry, lifetime ≤ 5 minutes, strict claims) and offers `current_identity()` and `require_scope()`; the token is removed before the SDK runs
   - Per-token rate limits (`RATE_LIMITED`), `Origin` and `Host` checks, an audit record for every tool call, and a dev token minter
+- The seven MCP read tools in [mcp_server/tools/read.py](src/relay_support_agents/mcp_server/tools/read.py) (refs #15):
+  - `get_customer_profile`, `list_orders`, `get_order`, `get_shipment_tracking`, `get_product_reviews`, `search_help_center` and `check_refund_eligibility`, none with a customer argument
+  - Strict schemas (`additionalProperties: false`): a malformed or unknown argument returns `INVALID_ARGUMENT` with the field names and is audited; the scope is checked first
+  - Structured JSON plus a one-line summary; masked email and phone, last 4 card digits only, the same `NOT_FOUND` for missing and someone else's data, review text inside `<tool_data>`
+  - Help-center articles written from [POLICY.md](policies/POLICY.md), with every number filled from the policy file, searched with Postgres full-text search (migration 0003)
+  - `make mcp` and `make dev-token` to try the server with the MCP Inspector; a tool contract snapshot in [tests/contract/](tests/contract/); a tool coverage table in [docs/tool-coverage.md](docs/tool-coverage.md)
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

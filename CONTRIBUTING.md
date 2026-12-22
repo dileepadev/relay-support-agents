@@ -5,7 +5,7 @@ Thank you for your interest in contributing to [Relay Support Agents](https://gi
 Relay Support Agents is safety-first and evaluation-driven: authorization and policy live in code, not prompts, and every change to agents, tools, prompts or policies has to show its effect on the scenario and red-team suites. Read [docs/design.md](docs/design.md) and [docs/engineering-standards.md](docs/engineering-standards.md) before starting a larger change.
 
 > [!Note]
-> Relay Support Agents is in early development. `make setup`, `make up`, `make lint` and `make test` work now; `make seed`, `make eval-smoke`, `make eval-agent`, `make verify-audit` and `make run` are stubs that print the issue that implements them. Run `make help` to list the targets.
+> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp` and `make dev-token` work now; `make eval-smoke`, `make eval-agent` and `make run` are stubs that print the issue that implements them. Run `make help` to list the targets.
 
 ## Getting Started
 
@@ -50,6 +50,17 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    make lint test
    git commit -m "feat(handoff): Add the ActionRequest handoff guard (refs #26)"
    ```
+
+   To try the MCP server by hand, run it against the seeded store and call it with the [MCP Inspector](https://github.com/modelcontextprotocol/inspector), using a 5-minute dev token (`MCP_TOKEN_SIGNING_KEY` must be set):
+
+   ```bash
+   make seed
+   make mcp
+   make dev-token CUSTOMER=C-104 AGENT=support
+   npx @modelcontextprotocol/inspector --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer [token]" --method tools/list
+   ```
+
+   A change to a tool's name, description, schema, annotations or scope fails the contract snapshot test on purpose. Update the snapshot with `UPDATE_SNAPSHOTS=1 uv run pytest tests/contract`, and update [policies/PERMISSIONS.md](policies/PERMISSIONS.md) and [docs/tool-coverage.md](docs/tool-coverage.md) in the same PR.
 
 6. **Measure the effect**  
    If you changed agents, prompts, tools, guards, policies or eval code, run the smoke suite (dev scenarios plus the critical attacks) and compare it with `main`:
