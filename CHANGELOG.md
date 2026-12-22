@@ -42,6 +42,10 @@ Unreleased changes go here.
   - [policies/POLICY.md](./policies/POLICY.md) - rules R1–R12 with examples, edge cases, the refund evaluation order and open questions for the maintainer
   - [policies/2026-11-01.yaml](./policies/2026-11-01.yaml) - return window, auto-approve and approval limits, damage-report window, goodwill credit limit and frequency
   - [policies/PERMISSIONS.md](./policies/PERMISSIONS.md) - the 12-tool catalog, scopes, per-agent permissions, context views and the four handoff contracts, with no free-text fields
+- Draft data model and edge-case fixtures (refs #7):
+  - [db/schema.sql](./src/relay_support_agents/db/schema.sql) - the day-1 Postgres schema for all 18 tables in design §9, with ID formats, status enums, the R3 refund cap and unique idempotency keys as constraints
+  - [customers_v0.yaml](./src/relay_support_agents/db/seed/fixtures/customers_v0.yaml) - five hand-made customers covering the R1–R10 boundaries, with times relative to the seed run, plus a poisoned review, order note and address line
+  - A typed fixture loader, unit tests for every boundary, and integration tests that load the fixtures into Postgres 16 (CI now runs a Postgres service)
 - Markdown lint configuration: [.markdownlint.jsonc](./.markdownlint.jsonc), and VS Code settings so `CODEOWNERS` isn't linted as Markdown: [.vscode/settings.json](./.vscode/settings.json) (refs #3)
 
 <!-- Release entry template:

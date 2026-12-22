@@ -16,6 +16,19 @@ Entry template:
 
 ---
 
+## 2026-12-22: Phase 0 as a stack of PRs (#4, #5, #6, #7, #8)
+
+- Asked: complete Phase 0 (#2) as one stack of PRs to `main`, update the issues, set the issue types and fields as in verity-rag, and link each PR to its issue.
+- Agent got wrong:
+  - `uv run ruff format .` (ruff 0.17) also reformatted the Python code blocks inside `docs/design/03-components.md` and `docs/design/appendices.md`. Those edits were kept out of every commit, and `pyproject.toml` now excludes `*.md` from ruff.
+  - The first CI run failed: `astral-sh/setup-uv` has no `v10` major tag, so the workflow now pins `v10.4.2`.
+  - `make up` failed on this machine because port 5432 was already taken by another container; the host port is now `POSTGRES_PORT`.
+  - An integration test meant to check the order-ID format updated a primary key that other rows reference, so a foreign-key error could have passed it for the wrong reason. It now inserts a new order.
+- Caught by: `git status` before staging; the CI run on the first PR; running `make up` in a clean clone; re-reading the negative tests.
+- Verified: `make setup && make test` and `make lint` pass in a clean clone; `make up` starts Postgres 16; the fixture integration tests pass against Postgres 16 locally and in CI; markdownlint reports 0 issues.
+- Not delegated: the five scenarios in #8 (scenario labels are written by hand, `AGENTS.md`), the limits and windows in `policies/2026-11-01.yaml` (transcribed from design §4.4 for the maintainer to confirm), and the six open questions at the end of `policies/POLICY.md`.
+- Lesson: scope formatters to the file types they own; pin actions to tags that exist (check with `git ls-remote --tags`); make a negative test fail on exactly one constraint.
+
 ## 2026-12-02: Issue templates for every issue and the PR checklist rule (#62, #63)
 
 - Asked: repeat the verity-rag cleanup here: make the issue templates fit every kind of issue (#62), add the PR checklist rule to `AGENTS.md` (#63), then rewrite all 61 issues, open and closed, in their templates with the template's title prefix. Afterwards: assign every issue to the maintainer, and fill in the missing How Will We Measure It? sections.

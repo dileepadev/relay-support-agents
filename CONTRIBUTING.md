@@ -38,6 +38,13 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
 5. **Make changes, test and commit**  
    Run the checks before every commit, then commit with a descriptive message. Follow the [commit message guidelines](COMMIT_MESSAGE_GUIDELINES.md).
 
+   Integration tests run against Postgres when `TEST_DATABASE_URL` is set, and are skipped otherwise. Each test creates and drops its own schema:
+
+   ```bash
+   make up
+   export TEST_DATABASE_URL=postgresql://relay_support_agents:[POSTGRES_PASSWORD]@localhost:5432/relay_support_agents
+   ```
+
    ```bash
    make lint test
    git commit -m "feat(handoff): Add the ActionRequest handoff guard (refs #26)"
