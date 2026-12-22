@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent verify-audit run
+.PHONY: pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent verify-audit run
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SI
 
 verify-audit: ## Recompute the audit hash chain and report the first broken link
 	uv run python -m relay_support_agents.db.verify_audit
+
+pin-tools: ## Re-pin each agent's tool definitions after a deliberate tool change
+	uv run python -m relay_support_agents.agents.pinning --write
 
 run: ## stub: run the agent API locally (#28)
 	@echo "make run: not implemented yet; lands with #28" >&2

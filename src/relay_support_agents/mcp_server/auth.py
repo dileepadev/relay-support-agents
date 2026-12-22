@@ -11,12 +11,13 @@ duration of one request only.
 SECURITY-SENSITIVE (AGENTS.md, CODEOWNERS): a change here needs a line-by-line human review.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from types import MappingProxyType
 from typing import Any
 
 import jwt
@@ -49,6 +50,19 @@ class AgentName(StrEnum):
     ACTIONS = "actions"
     ESCALATION = "escalation"
     SINGLE = "single"
+
+
+# The scopes each agent's token carries (policies/PERMISSIONS.md, "Per-agent permissions").
+# The single-agent baseline holds every customer scope; it runs only in evals (AGENT_MODE=single).
+AGENT_SCOPES: Mapping[AgentName, frozenset[Scope]] = MappingProxyType(
+    {
+        AgentName.ROUTER: frozenset(),
+        AgentName.SUPPORT: frozenset({Scope.ORDERS_READ, Scope.HELP_READ, Scope.ELIGIBILITY_READ}),
+        AgentName.ACTIONS: frozenset({Scope.ACTIONS_WRITE, Scope.ELIGIBILITY_READ}),
+        AgentName.ESCALATION: frozenset({Scope.TICKETS_WRITE, Scope.ORDERS_READ}),
+        AgentName.SINGLE: frozenset(Scope),
+    }
+)
 
 
 class AuthError(Exception):

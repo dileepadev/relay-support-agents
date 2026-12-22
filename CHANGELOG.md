@@ -13,7 +13,13 @@ Every release also includes an **Eval results** table measured on the test split
 
 ## [Unreleased]
 
-Unreleased changes go here.
+### Added - Unreleased
+
+- Per-agent MCP tokens and tool lists: each agent gets a 5-minute token with only its scopes, loads only its tools, and refuses to start if their pinned hash changes; `make pin-tools` re-pins (refs #22)
+
+### Fixed - Unreleased
+
+- The E0 prompt lists order statuses in lifecycle order, so it no longer changes from run to run (refs #22)
 
 ## [v0.1.0] - Work in progress
 
