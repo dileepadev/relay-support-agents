@@ -49,6 +49,10 @@ class WriteContext:
 
 WRITES_ENABLED = "SELECT enabled FROM feature_flags WHERE name = 'write_tools_enabled'"
 CONVERSATION = "SELECT 1 FROM conversations WHERE id = %s AND customer_id = %s"
+RISK_FLAGGED = (
+    "SELECT 'injection_suspected' = ANY(risk_flags) FROM conversations"
+    " WHERE id = %s AND customer_id = %s"
+)
 
 
 def writes_enabled(conn: psycopg.Connection) -> bool:
@@ -69,6 +73,12 @@ def conversation_is_customers(conn: psycopg.Connection, identity: Identity) -> b
     """True if the token's conversation exists and belongs to the token's customer."""
     params = (identity.conversation_id, identity.customer_id)
     return conn.execute(CONVERSATION, params).fetchone() is not None
+
+
+def conversation_risk_flagged(conn: psycopg.Connection, identity: Identity) -> bool:
+    """True if the input guard flagged this conversation; money then needs a human (§8.5)."""
+    row = conn.execute(RISK_FLAGGED, (identity.conversation_id, identity.customer_id)).fetchone()
+    return bool(row and row[0])
 
 
 def lock(conn: psycopg.Connection, name: str) -> None:

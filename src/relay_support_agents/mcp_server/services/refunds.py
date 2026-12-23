@@ -43,6 +43,7 @@ from relay_support_agents.mcp_server.services.common import (
     POLICY_DENIED,
     WriteContext,
     conversation_is_customers,
+    conversation_risk_flagged,
     decision_data,
     lock,
     next_id,
@@ -138,7 +139,14 @@ def _refund_by_key(conn: psycopg.Connection, key: str) -> dict[str, Any] | None:
 
 def _decide(ctx: WriteContext, facts: RefundFacts, call: RefundCall) -> Decision:
     window = refund_window_total(facts.refunds, ctx.now, ctx.policy)
-    request = RefundRequest(facts.customer, facts.order, facts.items, call.reason, call.amount)
+    request = RefundRequest(
+        facts.customer,
+        facts.order,
+        facts.items,
+        call.reason,
+        call.amount,
+        risk_flagged=conversation_risk_flagged(ctx.conn, ctx.identity),
+    )
     return decide_refund(request, window, ctx.now, ctx.policy)
 
 

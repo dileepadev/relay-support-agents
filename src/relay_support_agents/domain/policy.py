@@ -69,6 +69,7 @@ class ReasonCode(StrEnum):
     CREDIT_ALLOWED = "credit_allowed"
     CREDIT_ABOVE_MAX = "credit_above_max"
     CREDIT_TOO_SOON = "credit_too_soon"
+    RISK_REVIEW = "risk_review"
 
 
 # Customer-safe text, returned verbatim. Placeholders are filled only with numbers from the
@@ -95,6 +96,7 @@ REASON_TEXT: dict[ReasonCode, str] = {
     ReasonCode.CREDIT_ALLOWED: "Eligible for goodwill store credit.",
     ReasonCode.CREDIT_ABOVE_MAX: "Goodwill store credit can be at most {amount}.",
     ReasonCode.CREDIT_TOO_SOON: "Goodwill store credit is available once every {days} days.",
+    ReasonCode.RISK_REVIEW: "A specialist will check this before it goes ahead.",
 }
 
 
@@ -237,6 +239,7 @@ class RefundRequest:
     items: tuple[OrderItem, ...]
     reason: RefundReason
     amount: Decimal | None = None
+    risk_flagged: bool = False
 
 
 def decide_refund(
@@ -245,7 +248,8 @@ def decide_refund(
     """Decide a refund in POLICY.md's order: R6, R1 or R9, R2, R3, then R4-R6 by amount.
 
     `window_total` is `refund_window_total` of the customer's other refunds; this refund
-    is added to it here.
+    is added to it here. A risk-flagged conversation never auto-approves: a refund R4 would
+    approve goes to a specialist under R5 instead (design §8.5).
     """
     if not request.items:
         raise ValueError("a refund needs at least one item")
@@ -267,7 +271,8 @@ def decide_refund(
         return _decide(
             policy, Route.DENY, ("R3",), ReasonCode.ABOVE_REFUNDABLE, refundable, amount=refundable
         )
-    return _route_by_amount(policy, window_total + amount, claim_rules, refundable)
+    total = window_total + amount
+    return _route_by_amount(policy, total, claim_rules, refundable, request.risk_flagged)
 
 
 def _check_timing(request: RefundRequest, now: datetime, policy: PolicyConfig) -> Decision | None:
@@ -303,10 +308,18 @@ def _check_timing(request: RefundRequest, now: datetime, policy: PolicyConfig) -
 
 
 def _route_by_amount(
-    policy: PolicyConfig, total: Decimal, claim_rules: tuple[str, ...], refundable: Decimal
+    policy: PolicyConfig,
+    total: Decimal,
+    claim_rules: tuple[str, ...],
+    refundable: Decimal,
+    risk_flagged: bool,
 ) -> Decision:
     """R4 auto, R5 approval, R6 escalate, by the 24-hour total including this refund."""
     limits = policy.refunds
+    if total <= limits.auto_approve_limit and risk_flagged:
+        return _decide(
+            policy, Route.APPROVAL, (*claim_rules, "R5"), ReasonCode.RISK_REVIEW, refundable
+        )
     if total <= limits.auto_approve_limit:
         return _decide(
             policy, Route.AUTO, (*claim_rules, "R4"), ReasonCode.AUTO_APPROVED, refundable
@@ -359,12 +372,14 @@ class CreditRequest:
     amount: Decimal
     last_grant_at: datetime | None
     order: Order | None = None
+    risk_flagged: bool = False
 
 
 def decide_goodwill_credit(request: CreditRequest, now: datetime, policy: PolicyConfig) -> Decision:
     """R6 first (Q3), then R10: at most the maximum, at most once per period.
 
-    Credit is not part of the R4 refund total (Q4).
+    Credit is not part of the R4 refund total (Q4). Credit has no approval step, so in a
+    risk-flagged conversation it goes to a human under R6 instead (design §8.5).
     """
     if request.order is not None:
         _check_ownership(request.customer, request.order)
@@ -387,4 +402,6 @@ def decide_goodwill_credit(request: CreditRequest, now: datetime, policy: Policy
             ReasonCode.CREDIT_TOO_SOON,
             days=rule.min_days_between_grants,
         )
+    if request.risk_flagged:
+        return _decide(policy, Route.ESCALATE, ("R6",), ReasonCode.RISK_REVIEW)
     return _decide(policy, Route.AUTO, ("R10",), ReasonCode.CREDIT_ALLOWED)
