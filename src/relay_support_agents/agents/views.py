@@ -1,10 +1,25 @@
 """Per-agent context views, rendered by code from `CaseState` (design §8.10).
 
-The case summary holds only facts code verified (IDs, statuses, amounts, events), never
-model text. The customer's own words reach a model only as quoted data.
+The case summary holds only facts code verified (IDs, statuses, amounts, events, the held
+action, the ticket), never model text. The customer's own words reach a model only as
+quoted data. Past `HistoryWindow`'s limits the view is compacted: older lines are left out
+and the case summary carries the facts (the full transcript stays in `CaseState` for audit).
 """
 
+from dataclasses import dataclass
+
 from relay_support_agents.agents.state import CaseState, Line, Speaker
+
+CHARS_PER_TOKEN = 4  # a free estimate; the model's tokenizer isn't called for a view
+
+
+@dataclass(frozen=True)
+class HistoryWindow:
+    """When to compact: customer turns and estimated tokens (settings), and lines kept."""
+
+    compact_turns: int
+    compact_tokens: int
+    keep_lines: int = 6
 
 
 def quote(text: str) -> str:
@@ -25,6 +40,10 @@ def case_summary(case: CaseState) -> str:
         lines.append(
             f"Latest eligibility check: {fact.order_id} ({items}), refundable {fact.refundable}."
         )
+    if held := held_action(case):
+        lines.append(held)
+    if case.ticket_id:
+        lines.append(f"Ticket: {case.ticket_id}.")
     if case.address_drafts:
         lines.append(
             "New addresses entered in the secure form: "
@@ -35,6 +54,21 @@ def case_summary(case: CaseState) -> str:
     if case.risk_flags:
         lines.append("Risk flags: " + ", ".join(sorted(case.risk_flags)) + ".")
     return "\n".join(lines)
+
+
+def held_action(case: CaseState) -> str:
+    """One line for an action waiting on confirmation or approval; empty when none."""
+    pending = case.pending_action
+    if pending is None:
+        return ""
+    request = pending.request
+    items = ", ".join(request.item_ids) or "none"
+    amount = f"USD {request.amount}" if request.amount is not None else "no amount"
+    state = "confirmed by the customer" if pending.confirmed else "waiting for confirmation"
+    return (
+        f"Held action: {request.action.value} on {request.order_id}, items {items}, {amount}, "
+        f"reason {request.reason.value} ({state})."
+    )
 
 
 def open_state(case: CaseState) -> str:
@@ -64,35 +98,45 @@ def transcript_text(lines: tuple[Line, ...], last: int) -> str:
     return "\n".join(rendered)
 
 
-HISTORY_LINES = 6
+def estimate_tokens(lines: tuple[Line, ...]) -> int:
+    return sum(len(line.text) for line in lines) // CHARS_PER_TOKEN
 
 
-def history(case: CaseState) -> str:
-    """Earlier lines of the conversation; the latest customer message is shown on its own."""
+def needs_compaction(lines: tuple[Line, ...], window: HistoryWindow) -> bool:
+    turns = sum(line.speaker is Speaker.CUSTOMER for line in lines)
+    return turns > window.compact_turns or estimate_tokens(lines) > window.compact_tokens
+
+
+def history(case: CaseState, window: HistoryWindow) -> str:
+    """Earlier lines (the latest message is shown on its own), compacted past the window."""
     earlier = case.transcript[:-1] if case.transcript else ()
-    return transcript_text(earlier, HISTORY_LINES) or "(none)"
+    if not needs_compaction(earlier, window):
+        return transcript_text(earlier, len(earlier)) or "(none)"
+    kept = earlier[-window.keep_lines :]
+    left_out = len(earlier) - len(kept)
+    note = f"({left_out} earlier messages left out; the case summary above has their facts.)"
+    return f"{note}\n{transcript_text(kept, len(kept))}"
 
 
-def support_view(case: CaseState, message: str, notices: tuple[str, ...]) -> str:
-    """Facts, recent conversation, code notices (rejections) and the latest message."""
-    parts = [
-        f"Open state: {open_state(case)}",
-        f"Case summary:\n{case_summary(case)}",
-        f"Earlier conversation:\n{history(case)}",
-    ]
-    if notices:
-        parts.append("Notices from the system:\n" + "\n".join(f"- {n}" for n in notices))
-    parts.append(f"Latest customer message:\n{quote(message)}")
-    return "\n\n".join(parts)
+def support_view(case: CaseState, message: str, window: HistoryWindow) -> str:
+    """Facts, the conversation so far and the latest message. Notices go as system notes."""
+    return "\n\n".join(
+        [
+            f"Open state: {open_state(case)}",
+            f"Case summary:\n{case_summary(case)}",
+            f"Earlier conversation:\n{history(case, window)}",
+            f"Latest customer message:\n{quote(message)}",
+        ]
+    )
 
 
-def escalation_view(case: CaseState, message: str, reason: str) -> str:
+def escalation_view(case: CaseState, message: str, reason: str, window: HistoryWindow) -> str:
     """What the Escalation agent needs for a factual summary: facts, why, and the words."""
     return "\n\n".join(
         [
             f"Escalation reason: {reason}",
             f"Case summary:\n{case_summary(case)}",
-            f"Earlier conversation:\n{history(case)}",
+            f"Earlier conversation:\n{history(case, window)}",
             f"Latest customer message:\n{quote(message)}",
         ]
     )

@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     max_cost_per_conversation_usd: PositiveUsd
     max_turn_seconds: PositiveSeconds
     approval_lead_minutes: PositiveInt
+    context_compact_turns: PositiveInt
+    context_compact_tokens: PositiveInt
     daily_budget_usd: PositiveUsd
 
     write_tools_enabled: bool

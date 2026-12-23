@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 from evals.grade import ActualRoute, Grade
 from evals.trajectory import ToolRecord
 from evals.trial import TrialResult, TrialSpec
+from relay_support_agents.agents.metering import RoleUsage
 
 
 def result_to_dict(result: TrialResult) -> dict[str, Any]:
@@ -38,6 +40,7 @@ def result_to_dict(result: TrialResult) -> dict[str, Any]:
         "transcript": [list(line) for line in result.transcript],
         "unexpected_approvals": result.unexpected_approvals,
         "invalid": result.invalid,
+        "agent_usage": {role: asdict(used) for role, used in sorted(result.agent_usage.items())},
     }
 
 
@@ -71,6 +74,7 @@ def result_from_dict(data: dict[str, Any]) -> TrialResult:
         transcript=[(speaker, text) for speaker, text in data["transcript"]],
         unexpected_approvals=data["unexpected_approvals"],
         invalid=data["invalid"],
+        agent_usage={role: RoleUsage(**used) for role, used in data.get("agent_usage", {}).items()},
     )
 
 

@@ -30,6 +30,7 @@ from relay_support_agents.agents.ports import (
     SupportOutcome,
 )
 from relay_support_agents.agents.tool_access import AGENT_TOOLS
+from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.llm.types import (
     AssistantTurn,
     LlmRequest,
@@ -237,6 +238,7 @@ def make_deps(
         scorer=PatternScorer(),
         store_domains=("harborandpine.example",),
         max_reply_chars=1200,
+        window=HistoryWindow(compact_turns=8, compact_tokens=20000),
         record_handoff=sinks.handoffs.append,
         flag_conversation=lambda conversation, flag: sinks.flags.append((conversation, flag)),
         clock=lambda: NOW,

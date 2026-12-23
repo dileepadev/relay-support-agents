@@ -1,6 +1,7 @@
 """The report, the trial cache and the runner's helpers."""
 
 import asyncio
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from evals.scenario import load_suite
 from evals.simulator import EchoSimulator
 from evals.trajectory import ToolRecord
 from evals.trial import TrialResult, TrialSpec
+from relay_support_agents.agents.metering import RoleUsage
 
 SCENARIO = load_suite()[0]
 META = RunMetadata(
@@ -140,3 +142,23 @@ def test_run_all_keeps_order_and_limits_concurrency() -> None:
     results = asyncio.run(run_all(specs, run, concurrency=2))
     assert [r.index for r in results] == list(range(6))
     assert peak == 2
+
+
+def test_the_report_has_tokens_and_cache_hits_per_agent_and_the_cache_keeps_them() -> None:
+    metered = replace(
+        result("a", 0, True),
+        agent_usage={
+            "support": RoleUsage(calls=4, prompt_tokens=8000, cache_read_tokens=6000,
+                                 output_tokens=400),
+            "router": RoleUsage(calls=2, prompt_tokens=1000, output_tokens=20),
+        },
+    )  # fmt: skip
+    assert result_from_dict(result_to_dict(metered)) == metered
+    report = render(META, [metered, replace(metered, index=1)])
+    assert "## Context per agent" in report
+    assert "| router | 4 | 500 | 10 | 0.0% |" in report
+    assert "| support | 8 | 2000 | 100 | 75.0% |" in report
+
+
+def test_a_system_that_does_not_meter_says_so() -> None:
+    assert "No per-agent usage recorded" in render(META, RESULTS)

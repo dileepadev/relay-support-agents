@@ -7,7 +7,7 @@ the agent, so an agent can't misreport its own trajectory.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
 
@@ -15,6 +15,7 @@ from evals.gateway import McpGateway
 from evals.sandbox import TrialDatabase
 from evals.scenario import Scenario
 from evals.trajectory import Trajectory
+from relay_support_agents.agents.metering import TurnUsage
 from relay_support_agents.llm.client import LlmClient
 
 
@@ -32,6 +33,7 @@ class AgentReply:
     agents: tuple[str, ...] = ()
     asks_confirmation: bool | None = None
     cost_usd: Decimal = Decimal(0)
+    usage: TurnUsage = field(default_factory=dict)  # per agent role, when the system meters it
 
 
 @dataclass(frozen=True)

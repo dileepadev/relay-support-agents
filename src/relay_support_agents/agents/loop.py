@@ -20,6 +20,7 @@ from relay_support_agents.llm.types import (
     LlmRequest,
     Message,
     Role,
+    SystemNote,
     ToolResult,
     ToolSpec,
     UserText,
@@ -59,9 +60,19 @@ def tool_specs(tools: Sequence[Tool]) -> tuple[ToolSpec, ...]:
     )
 
 
-async def run_loop(model: ChatModel, spec: LoopSpec, view: str, tools: ToolCaller) -> LoopEnd:
-    """Run until the model answers without a tool call, or the rounds run out."""
-    messages: list[Message] = [UserText(text=view)]
+async def run_loop(
+    model: ChatModel,
+    spec: LoopSpec,
+    view: str,
+    tools: ToolCaller,
+    notes: tuple[str, ...] = (),
+) -> LoopEnd:
+    """Run until the model answers without a tool call, or the rounds run out.
+
+    The system prompt and tools are the same bytes on every call (the cached prefix); the
+    view, then any notes as mid-conversation system messages, come after them.
+    """
+    messages: list[Message] = [UserText(text=view), *(SystemNote(text=n) for n in notes)]
     specs = tool_specs(tools.definitions())
     cost = Decimal(0)
     for _ in range(spec.max_rounds):

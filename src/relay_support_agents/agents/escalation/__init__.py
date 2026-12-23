@@ -73,7 +73,7 @@ class EscalationLlmAgent:
         self._spec = spec
 
     async def run(self, run: AgentRun, reason: EscalationReason) -> EscalationOutcome:
-        view = escalation_view(run.case, run.message, reason.value)
+        view = escalation_view(run.case, run.message, reason.value, run.window)
         tools = TicketRules(run.tools, run.case, reason)
         end = await run_loop(self._model, self._spec, view, tools)
         reply = str((end.output or {}).get("reply") or "").strip()
