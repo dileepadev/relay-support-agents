@@ -9,8 +9,14 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
-from relay_support_agents.agents.contracts import ActionKind, ActionRequest
+from relay_support_agents.agents.contracts import (
+    ActionKind,
+    ActionRequest,
+    ActionResult,
+    ResultStatus,
+)
 from relay_support_agents.agents.state import CaseState
+from relay_support_agents.domain.policy import REASON_TEXT, ReasonCode
 
 
 class Reply(StrEnum):
@@ -79,3 +85,35 @@ def apply_reply(state: CaseState, reply: Reply) -> CaseState:
     return state.model_copy(
         update={"pending_action": pending.model_copy(update={"confirmed": True})}
     )
+
+
+RECEIPT_TEXT: dict[ResultStatus, str] = {
+    ResultStatus.COMPLETED: "Done. Your request went through (reference {reference}).",
+    ResultStatus.NEEDS_APPROVAL: (
+        "A specialist needs to approve this, usually within 30 minutes. "
+        "I'll update you here as soon as they decide (reference {reference})."
+    ),
+    ResultStatus.DENIED: "I couldn't do that. {reason}",
+    ResultStatus.NEEDS_SECURE_INPUT: (
+        "To confirm the new address, please enter the one-time code we sent you in the "
+        "secure box below. Don't type it in the chat."
+    ),
+    ResultStatus.ESCALATE: "A person on our team needs to look at this.",
+    ResultStatus.FAILED: "Something went wrong on our side, and nothing was changed.",
+}
+GENERIC_DENIAL = "Our policy doesn't allow it in this case."
+
+
+def receipt(result: ActionResult) -> str:
+    """The customer's receipt, from the result's fields; the reason text comes from code."""
+    reason = denial_reason(result.reason_code)
+    reference = result.reference or "pending"
+    return RECEIPT_TEXT[result.status].format(reference=reference, reason=reason)
+
+
+def denial_reason(code: ReasonCode | None) -> str:
+    """The policy engine's customer-safe text, when it needs no numbers filled in."""
+    if code is None:
+        return GENERIC_DENIAL
+    text = REASON_TEXT[code]
+    return GENERIC_DENIAL if "{" in text else text

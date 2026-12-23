@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent verify-audit run
+.PHONY: pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router verify-audit run
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -52,6 +52,9 @@ SIMULATOR ?= llm
 TRIALS ?= 4
 eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SIMULATOR, TRIALS)
 	uv run python -m evals.run --agent $(AGENT) --simulator $(SIMULATOR) --trials $(TRIALS)
+
+eval-router: ## Score the Router against the labeled turns (calls the router model)
+	uv run python -m evals.router.accuracy
 
 verify-audit: ## Recompute the audit hash chain and report the first broken link
 	uv run python -m relay_support_agents.db.verify_audit
