@@ -18,6 +18,7 @@ from relay_support_agents.agents.guards.tools import Ledger, Limits, ToolCall, c
 from relay_support_agents.agents.mcp_client import ToolReply
 from relay_support_agents.agents.ports import ToolPort
 from relay_support_agents.agents.state import CaseState, EligibilityFact
+from relay_support_agents.agents.tool_access import WRITE_TOOLS
 from relay_support_agents.mcp_server.auth import AgentName
 
 
@@ -78,6 +79,7 @@ class ToolSession:
     port: ToolPort
     case: CaseState
     limits: Limits
+    last_write: tuple[str, ToolReply] | None = None
 
     def definitions(self) -> tuple[Tool, ...]:
         return self.port.tools(self.agent)
@@ -104,6 +106,8 @@ class ToolSession:
         self.case = with_ledger(self.case, ledger.after(name, args))
         reply = await self.port.call(self.agent, name, args)
         self.case = learn(self.case, name, reply)
+        if name in WRITE_TOOLS:
+            self.last_write = (name, reply)
         return spotlight(name, reply.text)
 
     async def call_reply(self, name: str, arguments: Mapping[str, Any]) -> ToolReply | None:

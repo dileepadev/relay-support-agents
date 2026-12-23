@@ -102,10 +102,29 @@ RECEIPT_TEXT: dict[ResultStatus, str] = {
     ResultStatus.FAILED: "Something went wrong on our side, and nothing was changed.",
 }
 GENERIC_DENIAL = "Our policy doesn't allow it in this case."
+DONE_TEXT = "Done. Your request went through."
+APPROVAL_REJECTED_TEXT = (
+    "A specialist reviewed your request and couldn't approve it, so nothing was changed. "
+    "Is there anything else I can help with?"
+)
+APPROVAL_EXPIRED_TEXT = (
+    "Your request wasn't decided in time, so it expired and nothing was changed. "
+    "You can ask again if you still need it."
+)
+APPROVAL_LEAD_TEXT = (
+    "This is taking longer than usual, so I've asked a team lead to look at it (ticket {ticket}). "
+    "Nothing has changed yet; I'll update you here."
+)
+ACTION_UNAVAILABLE_TEXT = (
+    "I couldn't complete that just now, and nothing has changed yet. Your request is saved, "
+    "and a person on our team will finish it (ticket {ticket})."
+)
 
 
 def receipt(result: ActionResult) -> str:
     """The customer's receipt, from the result's fields; the reason text comes from code."""
+    if result.status is ResultStatus.COMPLETED and result.reference is None:
+        return DONE_TEXT
     reason = denial_reason(result.reason_code)
     reference = result.reference or "pending"
     return RECEIPT_TEXT[result.status].format(reference=reference, reason=reason)

@@ -106,6 +106,12 @@ def ok(**data: Any) -> ToolReply:
     return ToolReply(code="OK", text=json.dumps(body), is_error=False, data=body)
 
 
+def reply(code: str, **data: Any) -> ToolReply:
+    """A tool reply with any code, as the MCP server sends it."""
+    body = {"code": code, **data}
+    return ToolReply(code=code, text=json.dumps(body), is_error=code != "OK", data=body)
+
+
 ORDER = ok(order_id="HP-10101", status="delivered",
            items=[{"item_id": "OI-1"}, {"item_id": "OI-2"}])  # fmt: skip
 ELIGIBLE = ok(order_id="HP-10101", item_ids=["OI-1"], route="auto", refundable_amount="24.00")
@@ -184,13 +190,21 @@ class StubEscalation:
 
 @dataclass
 class StubActions:
+    """Calls request_refund with the request's values; says `result` happened."""
+
     result: ActionResult
     requests: list[ActionRequest] = field(default_factory=list)
+    tokens: list[str | None] = field(default_factory=list)
 
-    async def run(self, run: AgentRun, request: ActionRequest) -> ActionOutcome:
+    async def run(
+        self, run: AgentRun, request: ActionRequest, approval_token: str | None
+    ) -> ActionOutcome:
         self.requests.append(request)
+        self.tokens.append(approval_token)
         args = {**request.model_dump(mode="json", exclude={"action", "address_draft_id"}),
                 "idempotency_key": KEY}  # fmt: skip
+        if approval_token is not None:
+            args["approval_token"] = approval_token
         await run.tools.call("request_refund", args)
         return ActionOutcome(self.result, Decimal("0.002"))
 

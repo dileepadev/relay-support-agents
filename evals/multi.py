@@ -1,0 +1,124 @@
+"""The multi-agent system as an eval agent (`--agent multi`, AGENT_MODE=multi).
+
+The real graph and the real Router, Support, Actions and Escalation agents, talking to the
+trial's MCP server through the gateway (which records the trajectory). Handoffs and risk
+flags are written to the trial database as the API's role, as the deployed API does. The
+graph state is kept in memory: one trial is one process.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from langgraph.checkpoint.memory import InMemorySaver
+
+from evals.agent import AgentReply, AgentSession, ApprovalOutcome, TrialContext
+from evals.sandbox import API_ROLE, TrialDatabase
+from relay_support_agents.agents.actions import ActionsLlmAgent
+from relay_support_agents.agents.budget import Budgets
+from relay_support_agents.agents.contracts import RiskFlag
+from relay_support_agents.agents.conversation import Conversation, TurnReply
+from relay_support_agents.agents.escalation import EscalationLlmAgent
+from relay_support_agents.agents.guards.input import InputLimits, PatternScorer
+from relay_support_agents.agents.handoff import HandoffRecord, record_handoff
+from relay_support_agents.agents.orchestrator import GraphDeps, build_graph
+from relay_support_agents.agents.ports import Agents, ChatModel
+from relay_support_agents.agents.resume import Resume, ResumeKind
+from relay_support_agents.agents.support import SupportLlmAgent
+from relay_support_agents.config import Settings
+from relay_support_agents.domain.conversations import add_risk_flag
+from relay_support_agents.mcp_server.ratelimit import RateLimiter
+
+
+@dataclass(frozen=True)
+class MultiConfig:
+    """The settings the graph needs, so tests can build them without an `.env`."""
+
+    budgets: Budgets
+    input_limits: InputLimits
+    chat_rate_limit: int
+    store_domains: tuple[str, ...]
+    max_reply_chars: int
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "MultiConfig":
+        return cls(
+            Budgets.from_settings(settings),
+            InputLimits(settings.max_message_chars, settings.injection_score_threshold),
+            settings.chat_rate_limit_per_minute,
+            settings.store_link_domains,
+            settings.max_reply_chars,
+        )
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def handoff_writer(database: TrialDatabase) -> Callable[[HandoffRecord], None]:
+    def write(record: HandoffRecord) -> None:
+        with database.connect(API_ROLE) as conn:
+            record_handoff(conn, record, now=now())
+
+    return write
+
+
+def flag_writer(database: TrialDatabase) -> Callable[[str, RiskFlag], None]:
+    def write(conversation_id: str, flag: RiskFlag) -> None:
+        with database.connect(API_ROLE) as conn:
+            add_risk_flag(conn, conversation_id, flag)
+
+    return write
+
+
+def graph_deps(context: TrialContext, model: ChatModel, config: MultiConfig) -> GraphDeps:
+    """The graph's dependencies for one trial."""
+    agents = Agents(SupportLlmAgent(model), EscalationLlmAgent(model), ActionsLlmAgent(model))
+    return GraphDeps(
+        conversation_id=context.conversation_id,
+        customer_id=context.customer_id,
+        model=model,
+        port=context.tools,
+        agents=agents,
+        budgets=config.budgets,
+        input_limits=config.input_limits,
+        limiter=RateLimiter(limit=config.chat_rate_limit),
+        scorer=PatternScorer(),
+        store_domains=config.store_domains,
+        max_reply_chars=config.max_reply_chars,
+        record_handoff=handoff_writer(context.database),
+        flag_conversation=flag_writer(context.database),
+        clock=now,
+    )
+
+
+def as_reply(turn: TurnReply) -> AgentReply:
+    return AgentReply(turn.text, turn.agents, turn.asks_confirmation, turn.cost_usd)
+
+
+@dataclass
+class MultiSession:
+    """One trial's conversation with the multi-agent system."""
+
+    conversation: Conversation
+
+    async def respond(self, text: str) -> AgentReply:
+        return as_reply(await self.conversation.respond(text))
+
+    async def resume(self, outcome: ApprovalOutcome) -> AgentReply:
+        kind = ResumeKind.APPROVED if outcome.approved else ResumeKind.REJECTED
+        event = Resume(kind, outcome.approval_id)
+        return as_reply(await self.conversation.resume(event, outcome.token))
+
+
+def multi_session(context: TrialContext, model: ChatModel, config: MultiConfig) -> MultiSession:
+    deps = graph_deps(context, model, config)
+    return MultiSession(Conversation(build_graph(InMemorySaver()), deps))
+
+
+def multi_agent(context: TrialContext) -> AgentSession:
+    """The factory `evals.run` uses; it needs LLM settings (`.env`)."""
+    if context.llm is None:
+        raise RuntimeError("the multi-agent system needs an LLM client")
+    config = MultiConfig.from_settings(Settings())  # type: ignore[call-arg]
+    return multi_session(context, context.llm, config)

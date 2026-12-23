@@ -76,6 +76,7 @@ class CaseState(BaseModel):
     pending_action: PendingAction | None = None
     address_drafts: frozenset[str] = frozenset()
     pending_approval: str | None = None
+    approval_lead_asked: bool = False
     escalated: bool = False
     ticket_id: str | None = None
     risk_flags: frozenset[RiskFlag] = frozenset()

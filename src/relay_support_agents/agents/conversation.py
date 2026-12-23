@@ -1,7 +1,12 @@
-"""One conversation's turns through the graph, with the per-turn time budget (§8.4)."""
+"""One conversation's turns through the graph, with the per-turn time budget (§8.4).
+
+`respond` runs a customer message; `resume` runs a wake-up event (a specialist's decision,
+the approval SLA, a verified one-time code). An approval token goes in through the
+runtime context for that run only, so it is never written to a checkpoint.
+"""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, cast
 
@@ -11,6 +16,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from relay_support_agents.agents.fallback import escalate_in_code
 from relay_support_agents.agents.orchestrator import GraphDeps, TurnState, case_of, dump
+from relay_support_agents.agents.resume import Resume
 from relay_support_agents.agents.state import Line, Speaker
 from relay_support_agents.mcp_server.services.tickets import EscalationReason
 
@@ -39,11 +45,17 @@ class Conversation:
 
     async def respond(self, text: str) -> TurnReply:
         """One customer message; past the time budget, a ticket and a fixed message."""
+        return await self.run({"message": text, "resume": None}, self.deps)
+
+    async def resume(self, event: Resume, approval_token: str | None = None) -> TurnReply:
+        """A wake-up event; the reply goes to the same conversation."""
+        deps = replace(self.deps, approval_token=approval_token)
+        return await self.run({"message": "", "resume": event.as_state()}, deps)
+
+    async def run(self, given: TurnState, deps: GraphDeps) -> TurnReply:
         try:
-            with anyio.fail_after(self.deps.budgets.turn_seconds):
-                state: dict[str, Any] = await self.graph.ainvoke(
-                    {"message": text}, self.config, context=self.deps
-                )
+            with anyio.fail_after(deps.budgets.turn_seconds):
+                state: dict[str, Any] = await self.graph.ainvoke(given, self.config, context=deps)
         except TimeoutError:
             return await self.timed_out()
         return TurnReply(
