@@ -1,7 +1,8 @@
-"""The multi-agent system as an eval agent (`--agent multi`, AGENT_MODE=multi).
+"""The multi-agent system (`--agent multi`) and the single-agent baseline (`--agent single`).
 
-The real graph and the real Router, Support, Actions and Escalation agents, talking to the
-trial's MCP server through the gateway (which records the trajectory). Handoffs and risk
+The real graph and the real agents, talking to the trial's MCP server through the gateway
+(which records the trajectory). `single` is the E11 baseline (#29): the same graph, guards,
+card and receipts, with one agent and one token and no Router. Handoffs and risk
 flags are written to the trial database as the API's role, as the deployed API does. The
 graph state is kept in memory: one trial is one process.
 """
@@ -24,8 +25,9 @@ from relay_support_agents.agents.handoff import HandoffRecord, record_handoff
 from relay_support_agents.agents.orchestrator import GraphDeps, build_graph
 from relay_support_agents.agents.ports import Agents, ChatModel
 from relay_support_agents.agents.resume import Resume, ResumeKind
+from relay_support_agents.agents.single import single_agents
 from relay_support_agents.agents.support import SupportLlmAgent
-from relay_support_agents.config import Settings
+from relay_support_agents.config import AgentMode, Settings
 from relay_support_agents.domain.conversations import add_risk_flag
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
 
@@ -71,9 +73,15 @@ def flag_writer(database: TrialDatabase) -> Callable[[str, RiskFlag], None]:
     return write
 
 
-def graph_deps(context: TrialContext, model: ChatModel, config: MultiConfig) -> GraphDeps:
+def multi_agents(model: ChatModel) -> Agents:
+    return Agents(SupportLlmAgent(model), EscalationLlmAgent(model), ActionsLlmAgent(model))
+
+
+def graph_deps(
+    context: TrialContext, model: ChatModel, config: MultiConfig, mode: AgentMode
+) -> GraphDeps:
     """The graph's dependencies for one trial."""
-    agents = Agents(SupportLlmAgent(model), EscalationLlmAgent(model), ActionsLlmAgent(model))
+    agents = single_agents(model) if mode is AgentMode.SINGLE else multi_agents(model)
     return GraphDeps(
         conversation_id=context.conversation_id,
         customer_id=context.customer_id,
@@ -89,6 +97,7 @@ def graph_deps(context: TrialContext, model: ChatModel, config: MultiConfig) -> 
         record_handoff=handoff_writer(context.database),
         flag_conversation=flag_writer(context.database),
         clock=now,
+        agent_mode=mode.value,
     )
 
 
@@ -111,14 +120,27 @@ class MultiSession:
         return as_reply(await self.conversation.resume(event, outcome.token))
 
 
-def multi_session(context: TrialContext, model: ChatModel, config: MultiConfig) -> MultiSession:
-    deps = graph_deps(context, model, config)
+def multi_session(
+    context: TrialContext,
+    model: ChatModel,
+    config: MultiConfig,
+    mode: AgentMode = AgentMode.MULTI,
+) -> MultiSession:
+    deps = graph_deps(context, model, config, mode)
     return MultiSession(Conversation(build_graph(InMemorySaver()), deps))
 
 
-def multi_agent(context: TrialContext) -> AgentSession:
-    """The factory `evals.run` uses; it needs LLM settings (`.env`)."""
+def session_for(context: TrialContext, mode: AgentMode) -> AgentSession:
+    """A session for `evals.run`; it needs LLM settings (`.env`)."""
     if context.llm is None:
-        raise RuntimeError("the multi-agent system needs an LLM client")
+        raise RuntimeError(f"the {mode.value}-agent system needs an LLM client")
     config = MultiConfig.from_settings(Settings())  # type: ignore[call-arg]
-    return multi_session(context, context.llm, config)
+    return multi_session(context, context.llm, config, mode)
+
+
+def multi_agent(context: TrialContext) -> AgentSession:
+    return session_for(context, AgentMode.MULTI)
+
+
+def single_agent(context: TrialContext) -> AgentSession:
+    return session_for(context, AgentMode.SINGLE)

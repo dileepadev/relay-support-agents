@@ -66,6 +66,7 @@ from relay_support_agents.agents.templates import (
 )
 from relay_support_agents.agents.tool_access import WRITE_TOOLS
 from relay_support_agents.agents.tool_session import ToolSession
+from relay_support_agents.config import AgentMode
 from relay_support_agents.llm.client import LlmStopError
 from relay_support_agents.llm.transport import LlmProviderError
 from relay_support_agents.mcp_server.auth import AgentName
@@ -179,6 +180,13 @@ def gate(case: CaseState, state: TurnState, deps: GraphDeps) -> EscalationReason
     return None
 
 
+async def code_ticket(
+    deps: GraphDeps, case: CaseState, reason: EscalationReason
+) -> tuple[str, CaseState]:
+    agent = identity(case, AgentName.ESCALATION)
+    return await escalate_in_code(deps.port, case, reason, agent)
+
+
 def to_code_escalation(case: CaseState, reason: EscalationReason) -> dict[str, Any]:
     return {"case": dump(case), "next": "code_escalation", "escalation": reason.value}
 
@@ -231,7 +239,7 @@ def start_turn(state: TurnState, deps: GraphDeps) -> CaseState:
 def confirmation_step(case: CaseState, message: str) -> dict[str, Any]:
     pending = case.pending_action
     if pending is None or pending.confirmed:
-        return {"case": dump(case), "next": "router"}
+        return {"case": dump(case), "next": first_agent(case)}
     answer = read_reply(message)
     if answer is Reply.YES:
         return {"case": dump(apply_reply(case, Reply.YES)), "next": "actions"}
@@ -239,7 +247,18 @@ def confirmation_step(case: CaseState, message: str) -> dict[str, Any]:
     if answer is Reply.NO:
         return {"case": dump(case.with_event("Customer declined the action.")),
                 "reply": DECLINED_TEXT, "next": "finish"}  # fmt: skip
-    return {"case": dump(case.with_event("Customer didn't confirm the action.")), "next": "router"}
+    note = "Customer didn't confirm the action."
+    return {"case": dump(case.with_event(note)), "next": first_agent(case)}
+
+
+def first_agent(case: CaseState) -> str:
+    """The Router in the multi-agent design; the single baseline has no Router."""
+    return "support" if case.agent_mode == AgentMode.SINGLE else "router"
+
+
+def identity(case: CaseState, agent: AgentName) -> AgentName:
+    """Whose token a node's tool calls use: its own, or the single baseline's one token."""
+    return AgentName.SINGLE if case.agent_mode == AgentMode.SINGLE else agent
 
 
 async def router_node(state: TurnState, runtime: Node) -> dict[str, Any]:
@@ -267,7 +286,7 @@ async def support_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     reason = gate(case, state, deps)
     if reason is not None:
         return to_code_escalation(case, reason)
-    session = ToolSession(AgentName.SUPPORT, deps.port, case, deps.budgets.tools)
+    session = ToolSession(identity(case, AgentName.SUPPORT), deps.port, case, deps.budgets.tools)
     run = AgentRun(case, state["message"], session, tuple(state.get("notices", [])))
     agents = [*state.get("agents", []), "support"]
     try:
@@ -318,7 +337,7 @@ async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     reason = gate(case, state, deps)
     if reason is not None:
         return to_code_escalation(case, reason)
-    session = ToolSession(AgentName.ACTIONS, deps.port, case, deps.budgets.tools)
+    session = ToolSession(identity(case, AgentName.ACTIONS), deps.port, case, deps.budgets.tools)
     run = AgentRun(case, "", session)  # no customer text reaches Actions
     try:
         outcome = await deps.agents.actions.run(run, request, deps.approval_token)
@@ -336,7 +355,7 @@ async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
 
 async def action_unavailable(deps: GraphDeps, case: CaseState) -> dict[str, Any]:
     """The Actions agent couldn't run: the action stays pending, a person finishes it."""
-    _, case = await escalate_in_code(deps.port, case, EscalationReason.OTHER)
+    _, case = await code_ticket(deps, case, EscalationReason.OTHER)
     text = ACTION_UNAVAILABLE_TEXT.format(ticket=case.ticket_id or "pending")
     event = "Actions agent unavailable; the action stays pending."
     return {"case": dump(case.with_event(event)), "next": "finish", "reply": text}
@@ -397,7 +416,7 @@ async def ask_lead(deps: GraphDeps, case: CaseState) -> dict[str, Any]:
     """The SLA passed: a ticket for a lead, once, and the customer is told; still pending."""
     if case.approval_lead_asked:
         return {"case": dump(case), "next": "finish"}
-    _, case = await escalate_in_code(deps.port, case, EscalationReason.OTHER)
+    _, case = await code_ticket(deps, case, EscalationReason.OTHER)
     case = case.model_copy(update={"approval_lead_asked": True})
     text = APPROVAL_LEAD_TEXT.format(ticket=case.ticket_id or "pending")
     return {"case": dump(case), "next": "finish", "reply": text}
@@ -411,7 +430,8 @@ async def escalation_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     if limit is not None:
         return to_code_escalation(case, limit)
     agents = [*state.get("agents", []), "escalation"]
-    session = ToolSession(AgentName.ESCALATION, deps.port, case, deps.budgets.tools)
+    agent = identity(case, AgentName.ESCALATION)
+    session = ToolSession(agent, deps.port, case, deps.budgets.tools)
     try:
         run = AgentRun(case, state["message"], session)
         outcome = await deps.agents.escalation.run(run, reason)
@@ -446,7 +466,7 @@ async def code_escalation_node(state: TurnState, runtime: Node) -> dict[str, Any
     """A ticket and a fixed message, without any agent (budgets, limits, failures)."""
     deps = runtime.context
     reason = EscalationReason(state.get("escalation") or EscalationReason.OTHER.value)
-    text, case = await escalate_in_code(deps.port, case_of(state), reason)
+    text, case = await code_ticket(deps, case_of(state), reason)
     logger.warning("escalated in code", extra={"event": "turn.code_escalation", "reason": reason})
     return {"case": dump(case), "next": "finish", "reply": text, "guard_output": False}
 
@@ -499,7 +519,7 @@ def build_graph(
     graph.add_conditional_edges(START, entry, {"intake": "intake",
                                                "human_approval": "human_approval"})  # fmt: skip
     exits = {
-        "intake": ["router", "actions", "finish"],
+        "intake": ["router", "support", "actions", "finish"],
         "human_approval": ["actions", "finish"],
         "router": ["support", "escalation"],
         "support": ["handoff", "finish", "escalation", "code_escalation"],

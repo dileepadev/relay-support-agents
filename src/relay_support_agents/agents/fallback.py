@@ -29,9 +29,12 @@ def code_key(case: CaseState, purpose: str) -> str:
 
 
 async def escalate_in_code(
-    port: ToolPort, case: CaseState, reason: EscalationReason
+    port: ToolPort,
+    case: CaseState,
+    reason: EscalationReason,
+    agent: AgentName = AgentName.ESCALATION,
 ) -> tuple[str, CaseState]:
-    """Open a ticket as the Escalation agent's identity; the message and the updated case."""
+    """Open a ticket as `agent` (Escalation, or the single baseline); message and case."""
     if case.ticket_id:
         return HANDOFF_MESSAGE.format(ticket=case.ticket_id), case
     arguments = {
@@ -40,7 +43,7 @@ async def escalate_in_code(
         "summary": ("[Code-generated summary]\n" + case_summary(case))[:MAX_SUMMARY],
         "idempotency_key": code_key(case, "code-escalation"),
     }
-    reply = await port.call(AgentName.ESCALATION, "escalate_to_human", arguments)
+    reply = await port.call(agent, "escalate_to_human", arguments)
     if reply.code != "OK":
         return NO_TICKET_MESSAGE, case.model_copy(update={"escalated": True})
     ticket = str(reply.data["ticket_id"])

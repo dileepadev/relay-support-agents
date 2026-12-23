@@ -23,7 +23,7 @@ from pathlib import Path
 from evals.agent import AgentFactory, noop_agent
 from evals.baselines.e0.agent import e0_agent
 from evals.cache import TrialCache
-from evals.multi import multi_agent
+from evals.multi import multi_agent, single_agent
 from evals.report import RunMetadata, write_report
 from evals.scenario import SCENARIOS_DIR, Scenario, load_suite
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
@@ -45,6 +45,7 @@ AGENTS: dict[str, tuple[Callable[[], AgentFactory], str]] = {
     "noop": (lambda: noop_agent, "single"),
     "e0": (lambda: e0_agent, "single"),
     "multi": (lambda: multi_agent, "multi"),
+    "single": (lambda: single_agent, "single"),  # the E11 baseline (#29)
 }
 SIMULATORS = ("llm", "echo")
 

@@ -93,3 +93,13 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str | None = None
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
+
+
+class NotDeployableError(ValueError):
+    """The settings select something that must never run in the deployed demo."""
+
+
+def require_deployable(settings: Settings) -> None:
+    """The deployed API calls this at startup: the single-agent baseline is eval-only (#29)."""
+    if settings.agent_mode is AgentMode.SINGLE:
+        raise NotDeployableError("AGENT_MODE=single is the eval-only E11 baseline; deploy multi")
