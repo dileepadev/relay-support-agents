@@ -18,6 +18,7 @@ VALID_ENV = {
     "ACTIONS_MODEL": "actions-model",
     "ESCALATION_MODEL": "escalation-model",
     "MAX_TOOL_CALLS_PER_TURN": "12",
+    "MAX_TOOL_CALLS_PER_CONVERSATION": "40",
     "MAX_HANDOFFS_PER_TURN": "4",
     "MAX_COST_PER_CONVERSATION_USD": "0.50",
     "DAILY_BUDGET_USD": "10",
