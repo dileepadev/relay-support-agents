@@ -15,6 +15,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 ### Added - Unreleased
 
+- Handoff contracts (`agents/contracts.py`) and the handoff guard (`agents/handoff.py`): invalid or unconfirmed `ActionRequest`s never reach Actions; code renders the confirmation card and reads the customer's yes or no (`agents/templates.py`); every handoff is written to `handoffs` and the audit log; address drafts are validated in code (`domain/address_drafts.py`, migration 0005) (refs #26)
 - Per-agent MCP tokens and tool lists: each agent gets a 5-minute token with only its scopes, loads only its tools, and refuses to start if their pinned hash changes; `make pin-tools` re-pins (refs #22)
 
 ### Fixed - Unreleased
