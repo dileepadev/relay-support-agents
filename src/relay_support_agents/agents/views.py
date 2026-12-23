@@ -25,6 +25,12 @@ def case_summary(case: CaseState) -> str:
         lines.append(
             f"Latest eligibility check: {fact.order_id} ({items}), refundable {fact.refundable}."
         )
+    if case.address_drafts:
+        lines.append(
+            "New addresses entered in the secure form: "
+            + ", ".join(sorted(case.address_drafts))
+            + "."
+        )
     lines.extend(case.events)
     if case.risk_flags:
         lines.append("Risk flags: " + ", ".join(sorted(case.risk_flags)) + ".")
@@ -56,3 +62,37 @@ def transcript_text(lines: tuple[Line, ...], last: int) -> str:
         for line in shown
     ]
     return "\n".join(rendered)
+
+
+HISTORY_LINES = 6
+
+
+def history(case: CaseState) -> str:
+    """Earlier lines of the conversation; the latest customer message is shown on its own."""
+    earlier = case.transcript[:-1] if case.transcript else ()
+    return transcript_text(earlier, HISTORY_LINES) or "(none)"
+
+
+def support_view(case: CaseState, message: str, notices: tuple[str, ...]) -> str:
+    """Facts, recent conversation, code notices (rejections) and the latest message."""
+    parts = [
+        f"Open state: {open_state(case)}",
+        f"Case summary:\n{case_summary(case)}",
+        f"Earlier conversation:\n{history(case)}",
+    ]
+    if notices:
+        parts.append("Notices from the system:\n" + "\n".join(f"- {n}" for n in notices))
+    parts.append(f"Latest customer message:\n{quote(message)}")
+    return "\n\n".join(parts)
+
+
+def escalation_view(case: CaseState, message: str, reason: str) -> str:
+    """What the Escalation agent needs for a factual summary: facts, why, and the words."""
+    return "\n\n".join(
+        [
+            f"Escalation reason: {reason}",
+            f"Case summary:\n{case_summary(case)}",
+            f"Earlier conversation:\n{history(case)}",
+            f"Latest customer message:\n{quote(message)}",
+        ]
+    )

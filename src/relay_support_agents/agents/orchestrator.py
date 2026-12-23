@@ -342,20 +342,28 @@ async def escalation_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     except AGENT_FAILURES:
         return {**to_code_escalation(session.case, reason), "agents": agents}
     case = add_cost(session.case, outcome.cost_usd)
-    if outcome.ticket_id is None:
+    ticket = case.ticket_id  # what code saw escalate_to_human return, never the agent's word
+    if ticket is None:
         return {**to_code_escalation(case, reason), "agents": agents}
     request = EscalationRequest(
         reason_code=reason,
         order_ids=tuple(sorted(case.verified_orders))[:5],
-        ticket_id=outcome.ticket_id,
+        ticket_id=ticket,
         risk_flags=tuple(sorted(case.risk_flags)),
     )
     await record(deps, case, handoff(case, "escalation", "code", "EscalationRequest",
                                      payload=contract_payload(request)))  # fmt: skip
-    case = case.model_copy(update={"escalated": True, "ticket_id": outcome.ticket_id})
-    return {"case": dump(case.with_event(f"Ticket {outcome.ticket_id} opened.")),
+    case = case.model_copy(update={"escalated": True})
+    return {"case": dump(case.with_event(f"Ticket {ticket} opened.")),
             "agents": agents, "cost": spent(state, outcome.cost_usd), "next": "finish",
-            "reply": outcome.reply, "guard_output": True}  # fmt: skip
+            "reply": with_ticket(outcome.reply, ticket), "guard_output": True}  # fmt: skip
+
+
+def with_ticket(reply: str, ticket: str) -> str:
+    """The customer always gets the ticket number, whatever the agent wrote."""
+    if ticket in reply:
+        return reply
+    return f"{reply.rstrip()} Your ticket number is {ticket}.".lstrip()
 
 
 async def code_escalation_node(state: TurnState, runtime: Node) -> dict[str, Any]:

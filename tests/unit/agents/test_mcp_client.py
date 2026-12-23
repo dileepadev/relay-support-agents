@@ -1,5 +1,7 @@
 """Each agent's MCP client against the real app in process (#22 acceptance)."""
 
+from typing import Any
+
 import anyio
 import httpx2
 import pytest
@@ -43,24 +45,36 @@ def test_the_client_refuses_a_tool_its_agent_does_not_own(open_client: OpenClien
         anyio.run(attempt)
 
 
-def test_the_server_rejects_a_write_with_a_read_only_token(audit: list[AuditEntry]) -> None:
-    # Bypass the agent-side allowlist entirely: the MCP server still refuses (acceptance).
+WRITES: dict[str, dict[str, Any]] = {
+    "request_refund": REFUND,
+    "cancel_order": {"order_id": "HP-10101", "idempotency_key": "k" * 32},
+    "update_shipping_address": {
+        "order_id": "HP-10101", "address_draft_id": "AD-1", "idempotency_key": "k" * 32,
+    },
+    "issue_store_credit": {
+        "order_id": "HP-10101", "amount": "10.00", "reason": "late", "idempotency_key": "k" * 32,
+    },
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("agent", [AgentName.SUPPORT, AgentName.ESCALATION])
+@pytest.mark.parametrize("tool", sorted(WRITES))
+def test_the_server_rejects_a_write_with_a_read_only_token(
+    agent: AgentName, tool: str, audit: list[AuditEntry]
+) -> None:
+    # Bypass the agent-side allowlist entirely: the MCP server still refuses (#22, #25).
     async def attempt() -> str:
         server, app = asgi_app(all_tools(audit))
-        sign = AgentTokens(KEY).mint(
-            AgentName.SUPPORT, SESSION.customer_id, SESSION.conversation_id
-        )
+        sign = AgentTokens(KEY).mint(agent, SESSION.customer_id, SESSION.conversation_id)
         http = httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app), headers={"Authorization": f"Bearer {sign}"}
         )
         stream = streamable_http_client(MCP_URL, http_client=http)
         async with server.session_manager.run(), http, Client(stream) as client:
-            return reply_from(await client.call_tool("request_refund", REFUND)).code
+            return reply_from(await client.call_tool(tool, WRITES[tool])).code
 
     assert anyio.run(attempt) == "SCOPE_DENIED"
-    assert [(entry.action, entry.result_code) for entry in audit] == [
-        ("request_refund", "SCOPE_DENIED")
-    ]
+    assert [(entry.action, entry.result_code) for entry in audit] == [(tool, "SCOPE_DENIED")]
 
 
 def test_a_changed_tool_definition_stops_the_agent_from_starting(

@@ -72,6 +72,16 @@ def response(
     )
 
 
+def answer(role: Role, cost: str = "0.002", **output: Any) -> LlmResponse:
+    """A final structured answer (no tool calls) from an agent's model."""
+    return response(json.dumps(output), role=role, cost=cost).model_copy(update={"output": output})
+
+
+def calls(role: Role, *pairs: tuple[str, dict[str, Any]]) -> LlmResponse:
+    """A model turn that asks for tool calls."""
+    return response(calls=pairs, role=role)
+
+
 def route(next_: str, intent: str = "refund", reason: str = "classified_intent") -> LlmResponse:
     return response(json.dumps({"next": next_, "intent": intent, "reason": reason}))
 
@@ -165,11 +175,11 @@ class StubEscalation:
     async def run(self, run: AgentRun, reason: EscalationReason) -> EscalationOutcome:
         self.reasons.append(reason)
         if self.ticket is None:
-            return EscalationOutcome("I'll find someone.", None)
+            return EscalationOutcome("I'll find someone.")
         args: dict[str, Any] = {"reason_code": reason.value, "order_ids": [], "summary": "Case.",
                 "idempotency_key": KEY}  # fmt: skip
         await run.tools.call("escalate_to_human", args)
-        return EscalationOutcome(f"A person will follow up (ticket {self.ticket}).", self.ticket)
+        return EscalationOutcome(f"A person will follow up (ticket {self.ticket}).")
 
 
 @dataclass

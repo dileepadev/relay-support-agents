@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from mcp_types import Tool
+
 from relay_support_agents.agents.guards.spotlight import spotlight
 from relay_support_agents.agents.guards.tools import Ledger, Limits, ToolCall, check_tool_call
 from relay_support_agents.agents.mcp_client import ToolReply
@@ -77,8 +79,11 @@ class ToolSession:
     case: CaseState
     limits: Limits
 
+    def definitions(self) -> tuple[Tool, ...]:
+        return self.port.tools(self.agent)
+
     def schemas(self) -> dict[str, Mapping[str, Any]]:
-        return {tool.name: tool.input_schema for tool in self.port.tools(self.agent)}
+        return {tool.name: tool.input_schema for tool in self.definitions()}
 
     @property
     def exhausted(self) -> bool:
