@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr
 
-from relay_support_agents.mcp_server.auth import AgentName, Scope, TokenVerifier
-from relay_support_agents.mcp_server.dev_tokens import AGENT_SCOPES, main
+from relay_support_agents.mcp_server.auth import AGENT_SCOPES, AgentName, Scope, TokenVerifier
+from relay_support_agents.mcp_server.dev_tokens import main
 
 KEY = "dev-token-test-key-" + "k" * 32
 

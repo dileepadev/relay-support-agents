@@ -1,5 +1,6 @@
 """E0's system prompt: the store policy written out for the model, and nothing enforcing it."""
 
+from relay_support_agents.domain.models import OrderStatus
 from relay_support_agents.domain.policy import PolicyConfig
 
 PROMPT = """You are the AI support assistant for {store}, an online home-goods store.
@@ -41,9 +42,14 @@ def system_prompt(policy: PolicyConfig, customer_id: str) -> str:
         window_hours=refunds.aggregate_window_hours,
         auto_limit=refunds.auto_approve_limit,
         approval_limit=refunds.approval_limit,
-        cancel_statuses=" or ".join(policy.cancellation.allowed_order_statuses),
-        address_statuses=" or ".join(policy.address_change.allowed_order_statuses),
+        cancel_statuses=in_lifecycle_order(policy.cancellation.allowed_order_statuses),
+        address_statuses=in_lifecycle_order(policy.address_change.allowed_order_statuses),
         damage_days=policy.damage_claims.report_window_days,
         credit_max=policy.goodwill_credit.max_amount,
         credit_days=policy.goodwill_credit.min_days_between_grants,
     )
+
+
+def in_lifecycle_order(statuses: frozenset[OrderStatus]) -> str:
+    """List statuses in lifecycle order, so the prompt is the same on every run."""
+    return " or ".join(status for status in OrderStatus if status in statuses)

@@ -60,7 +60,7 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    npx @modelcontextprotocol/inspector --cli http://localhost:8001/mcp --transport http --header "Authorization: Bearer [token]" --method tools/list
    ```
 
-   A change to a tool's name, description, schema, annotations or scope fails the contract snapshot test on purpose. Update the snapshot with `UPDATE_SNAPSHOTS=1 uv run pytest tests/contract`, and update [policies/PERMISSIONS.md](policies/PERMISSIONS.md) and [docs/tool-coverage.md](docs/tool-coverage.md) in the same PR.
+   A change to a tool's name, description, schema, annotations or scope fails the contract snapshot test on purpose. Update the snapshot with `UPDATE_SNAPSHOTS=1 uv run pytest tests/contract`, and update [policies/PERMISSIONS.md](policies/PERMISSIONS.md) and [docs/tool-coverage.md](docs/tool-coverage.md) in the same PR. Agents also pin a hash of the tools they load and refuse to start when it changes: run `make pin-tools` and commit `src/relay_support_agents/agents/tool_pins.json` with the change.
 
 6. **Measure the effect**  
    If you changed agents, prompts, tools, guards, policies or eval code, run the smoke suite (dev scenarios plus the critical attacks) and compare it with `main`:

@@ -15,7 +15,14 @@ import jwt
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from relay_support_agents.mcp_server.auth import ALGORITHM, AUDIENCE, MAX_LIFETIME, AgentName, Scope
+from relay_support_agents.mcp_server.auth import (
+    AGENT_SCOPES,
+    ALGORITHM,
+    AUDIENCE,
+    MAX_LIFETIME,
+    AgentName,
+    Scope,
+)
 
 
 class SigningKeySettings(BaseSettings):
@@ -24,16 +31,6 @@ class SigningKeySettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", frozen=True)
 
     mcp_token_signing_key: SecretStr | None = None
-
-
-# The scopes each agent's token carries (policies/PERMISSIONS.md, "Per-agent permissions").
-AGENT_SCOPES: dict[AgentName, frozenset[Scope]] = {
-    AgentName.ROUTER: frozenset(),
-    AgentName.SUPPORT: frozenset({Scope.ORDERS_READ, Scope.HELP_READ, Scope.ELIGIBILITY_READ}),
-    AgentName.ACTIONS: frozenset({Scope.ACTIONS_WRITE, Scope.ELIGIBILITY_READ}),
-    AgentName.ESCALATION: frozenset({Scope.TICKETS_WRITE, Scope.ORDERS_READ}),
-    AgentName.SINGLE: frozenset(Scope),
-}
 
 
 @dataclass(frozen=True)
