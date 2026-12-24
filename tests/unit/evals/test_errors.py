@@ -90,6 +90,7 @@ def test_draft_then_count(tmp_path: Path) -> None:
     labels_path.write_text(yaml.safe_dump(labels))
     assert main(["count", str(labels_path)]) == 0
     text = (tmp_path / "run-errors.md").read_text()
+    assert text.startswith("# Failures by code: ")  # a Markdown file starts with a heading
     assert "| T3 | Acted before confirming | 1 |" in text
     assert "| T1 | Wrong tool | 0 |" in text
     assert "| | Not labeled yet | 2 |" in text

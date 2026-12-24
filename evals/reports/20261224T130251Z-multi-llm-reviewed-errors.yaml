@@ -1,3 +1,6 @@
+# Error labels (design §12.8), coded by the coding agent under the maintainer's Phase 2 waiver:
+# each failure gets its first cause, from the grade, the guard's rejections and the transcript
+# (docs/error-analysis.md). A person should still read them.
 run: 20261224T130251Z-multi-llm-reviewed.json
 items:
 - trial: address-change-shipped-deny-001#0
