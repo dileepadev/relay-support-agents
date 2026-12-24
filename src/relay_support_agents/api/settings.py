@@ -1,0 +1,31 @@
+"""The agent API's own settings (sessions, staff accounts, demo), next to `Settings`."""
+
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class CodeDelivery:
+    """How a one-time code reaches the customer."""
+
+    DEMO = "demo"  # shown in a simulated text message next to the chat, never in the transcript
+
+
+class ApiSettings(BaseSettings):
+    """Read once at startup. `STAFF_ACCOUNTS` maps a username to a scrypt hash
+    (`make staff-password`); a username in `STAFF_LEADS` may use the kill switches."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True
+    )
+
+    api_session_key: Annotated[SecretStr, Field(min_length=32)]
+    api_session_minutes: Annotated[int, Field(gt=0)] = 60
+    staff_accounts: dict[str, str] = {}
+    staff_leads: tuple[str, ...] = ()
+    demo_personas: tuple[str, ...] = ("C-101", "C-104")
+    llm_scripts_dir: Path = Path("config/scripted")
+    web_origins: tuple[str, ...] = ()
+    code_delivery: str = CodeDelivery.DEMO

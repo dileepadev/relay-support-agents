@@ -60,6 +60,8 @@ def transport_for(settings: Settings, provider: Provider) -> Transport:
     """Replay, record or live, as `LLM_MODE` says."""
     if settings.llm_mode is LlmMode.REPLAY:
         return ReplayTransport(provider=provider, directory=settings.llm_recordings_dir)
+    if settings.llm_mode is LlmMode.SCRIPTED:  # never fall through to a paid live client
+        raise ValueError("LLM_MODE=scripted plays per-persona scripts; it has no LLM client")
     live = live_transport(settings, provider)
     if settings.llm_mode is LlmMode.RECORD:
         return RecordingTransport(

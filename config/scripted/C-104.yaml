@@ -1,0 +1,27 @@
+# Scripted model turns for the demo persona C-104 (LLM_MODE=scripted): a damaged USD 120 lamp,
+# which needs a specialist's approval (US3). Free: no provider is called. Synthetic data only.
+router:
+  - text: '{"next": "support", "intent": "damaged_or_missing", "reason": "classified_intent"}'
+  - text: '{"next": "support", "intent": "other", "reason": "classified_intent"}'
+  - text: '{"next": "support", "intent": "other", "reason": "classified_intent"}'
+support:
+  - tool_calls:
+      - {name: get_order, arguments: {order_id: HP-48213}}
+      - name: check_refund_eligibility
+        arguments: {order_id: HP-48213, item_ids: [OI-9], amount: "120.00", reason: damaged}
+  - output:
+      kind: action
+      reply: null
+      escalate: null
+      action: {action: refund, order_id: HP-48213, item_ids: [OI-9], amount: "120.00", reason: damaged, address_draft_id: null}
+  - output: {kind: reply, reply: "You're welcome. Is there anything else I can help with?", action: null, escalate: null}
+  - output: {kind: reply, reply: "Happy to help any time.", action: null, escalate: null}
+actions:
+  - tool_calls:
+      - name: request_refund
+        arguments: {order_id: HP-48213, item_ids: [OI-9], amount: "120.00", reason: damaged, idempotency_key: scripted-demo-key-0002}
+  - output: {status: needs_approval, reference: AP-1, rule_ids: [R5], reason_code: null}
+  - tool_calls:
+      - name: request_refund
+        arguments: {order_id: HP-48213, item_ids: [OI-9], amount: "120.00", reason: damaged, idempotency_key: scripted-demo-key-0002}
+  - output: {status: completed, reference: RF-1, rule_ids: [R5], reason_code: null}

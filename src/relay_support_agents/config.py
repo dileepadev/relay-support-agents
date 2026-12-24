@@ -27,6 +27,7 @@ class LlmMode(StrEnum):
     LIVE = "live"
     RECORD = "record"
     REPLAY = "replay"
+    SCRIPTED = "scripted"  # demo and end-to-end test: per-persona scripts, no provider at all
 
 
 PositiveInt = Annotated[int, Field(gt=0)]
