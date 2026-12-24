@@ -47,7 +47,7 @@ api: ## Run the agent API locally on API_URL (needs the MCP server: make mcp)
 local-users: ## Create local login users relay_api and relay_mcp (LOCAL_*_DB_PASSWORD; local DB only)
 	uv run python -m relay_support_agents.db.local_users
 
-web: ## Run the web app on http://localhost:3000
+web: ## Run the web app (chat and approvals console) on http://localhost:3000
 	cd web && npm run dev
 
 E2E_DB_HOST ?= localhost:$(or $(POSTGRES_PORT),5432)/relay_support_agents

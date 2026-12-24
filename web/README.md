@@ -1,6 +1,6 @@
 # Relay Support Agents: web app
 
-The customer chat (`/chat`), built with Next.js, TypeScript, Tailwind CSS and shadcn/ui. It talks to the agent API (`make api`); nothing here calls a model.
+The customer chat (`/chat`) and the approvals console (`/console`), built with Next.js, TypeScript, Tailwind CSS and shadcn/ui. Both talk to the agent API (`make api`); nothing here calls a model.
 
 ## Run it locally
 
