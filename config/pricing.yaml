@@ -53,3 +53,10 @@ models:
     cache_write_5m: "0"
     cache_write_1h: "0"
     cache_read: "0"
+  qwen3:4b-instruct-t0: # the same model at temperature 0, for the PR gate
+    provider: ollama
+    input: "0"
+    output: "0"
+    cache_write_5m: "0"
+    cache_write_1h: "0"
+    cache_read: "0"

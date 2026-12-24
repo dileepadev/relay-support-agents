@@ -49,6 +49,19 @@ promptfoo can generate attacks with the same model:
 make redteam-generate REDTEAM_GENERATOR_MODEL=ollama:chat:qwen3:4b-instruct
 ```
 
+## In CI
+
+Without the API key secrets, both eval workflows use the same local model on GitHub's runners, which cost nothing on a public repository. `.github/actions/local-model` installs a pinned Ollama (checked against its SHA-256), caches it with the model, and points every role at it.
+
+- **PR gate** (`evals.yml`): eight jobs each run a shard of the smoke scenarios and critical attacks, at temperature 0 so that unchanged code gets the same answers; a last job reports every trial from the shards' caches and applies the gate.
+- **Scheduled runs** (`nightly.yml`): twenty shards, with fresh samples per trial (`LLM_MODE=live`). A manual run can choose the designs, the split and the trials, for example the E11 comparison on the test split:
+
+  ```bash
+  gh workflow run nightly.yml -f designs="multi single" -f split=test -f trials=4 -f trend=false
+  ```
+
+To shard a run yourself, give each part `--shard I/N`, then rerun the same command with `--cache-only` to write the whole report from the cached trials.
+
 ## Limits
 
 - **Speed:** on a laptop CPU, one scenario trial takes minutes, not seconds. Run long suites overnight with `--concurrency 1`: parallel trials only queue on the same CPU.
