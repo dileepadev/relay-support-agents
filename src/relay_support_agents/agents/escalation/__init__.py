@@ -68,12 +68,13 @@ class TicketRules:
 class EscalationLlmAgent:
     """The Escalation agent on a chat model."""
 
-    def __init__(self, model: ChatModel) -> None:
+    def __init__(self, model: ChatModel, spec: LoopSpec = SPEC) -> None:
         self._model = model
+        self._spec = spec
 
     async def run(self, run: AgentRun, reason: EscalationReason) -> EscalationOutcome:
         view = escalation_view(run.case, run.message, reason.value)
         tools = TicketRules(run.tools, run.case, reason)
-        end = await run_loop(self._model, SPEC, view, tools)
+        end = await run_loop(self._model, self._spec, view, tools)
         reply = str((end.output or {}).get("reply") or "").strip()
         return EscalationOutcome(reply=reply or FALLBACK_REPLY, cost_usd=end.cost_usd)

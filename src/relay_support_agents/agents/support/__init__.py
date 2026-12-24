@@ -106,10 +106,11 @@ def outcome_of(end: LoopEnd, case: CaseState) -> SupportOutcome:
 class SupportLlmAgent:
     """The Support agent on a chat model."""
 
-    def __init__(self, model: ChatModel) -> None:
+    def __init__(self, model: ChatModel, spec: LoopSpec = SPEC) -> None:
         self._model = model
+        self._spec = spec
 
     async def run(self, run: AgentRun) -> SupportOutcome:
         view = support_view(run.case, run.message, run.notices)
-        end = await run_loop(self._model, SPEC, view, run.tools)
+        end = await run_loop(self._model, self._spec, view, run.tools)
         return outcome_of(end, run.case)

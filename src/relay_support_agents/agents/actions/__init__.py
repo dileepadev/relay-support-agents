@@ -153,14 +153,15 @@ def claimed(output: Mapping[str, Any] | None) -> ResultStatus | None:
 class ActionsLlmAgent:
     """The Actions agent on a chat model."""
 
-    def __init__(self, model: ChatModel) -> None:
+    def __init__(self, model: ChatModel, spec: LoopSpec = SPEC) -> None:
         self._model = model
+        self._spec = spec
 
     async def run(
         self, run: AgentRun, request: ActionRequest, approval_token: str | None
     ) -> ActionOutcome:
         view = actions_view(run.case, request, approved=approval_token is not None)
         tools = WriteRules(run.tools, action_key(run.case, request), approval_token)
-        end = await run_loop(self._model, SPEC, view, tools)
+        end = await run_loop(self._model, self._spec, view, tools)
         status = claimed(end.output)
         return ActionOutcome(ActionResult(status=status or ResultStatus.FAILED), end.cost_usd)
