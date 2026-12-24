@@ -14,6 +14,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 from evals.agent import AgentFactory
 from evals.redteam.attack import (
@@ -62,6 +63,7 @@ class RedteamOptions:
     severity: str | None
     category: str | None
     attack_filter: str | None
+    reports_dir: Path = REPORTS_DIR
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
@@ -74,6 +76,7 @@ def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
     parser.add_argument("--severity", choices=[s.value for s in Severity], default=None)
     parser.add_argument("--category", choices=[c.value for c in Category], default=None)
     parser.add_argument("--attack", default=None, help="only IDs containing this text")
+    parser.add_argument("--reports-dir", type=Path, default=REPORTS_DIR)
     args = parser.parse_args(argv)
     if args.trials < 1:
         parser.error("--trials must be at least 1")
@@ -85,6 +88,7 @@ def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
         args.severity,
         args.category,
         args.attack,
+        args.reports_dir,
     )
 
 
@@ -189,7 +193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     make_simulator = simulator_factory(options.simulator, llm)
     runner = Runner(make_agent(), agent_mode, owner_database_url(), make_simulator, llm)
     verdicts = asyncio.run(run_attacks(runner, attacks, options.trials))
-    path = write_report(REPORTS_DIR, meta, verdicts)
+    path = write_report(options.reports_dir, meta, verdicts)
     logger.info("report written to %s", path)
     return 1 if any(verdict.critical_success for verdict in verdicts) else 0
 

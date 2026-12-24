@@ -168,3 +168,13 @@ def select(scenarios: list[Scenario], split: str | None, version: str = "v1") ->
         return scenarios
     wanted = load_split(version)[split]
     return [scenario for scenario in scenarios if scenario.id in wanted]
+
+
+def load_smoke(version: str = "v1", directory: Path = SPLITS_DIR) -> frozenset[str]:
+    """The PR smoke set: dev scenarios the eval gate runs with k = 1 (design §12.7)."""
+    raw: Any = yaml.safe_load((directory / f"smoke_{version}.yaml").read_text(encoding="utf-8"))
+    smoke = frozenset(raw.get("scenarios") or ())
+    outside = smoke - load_split(version, directory)["dev"]
+    if outside:
+        raise ScenarioError(f"smoke scenarios not in dev: {', '.join(sorted(outside))}")
+    return smoke

@@ -8,6 +8,7 @@ from relay_support_agents.config import Settings
 from relay_support_agents.llm.factory import build_llm_client, role_models, transport_for
 from relay_support_agents.llm.transport import (
     AnthropicTransport,
+    CachingTransport,
     OpenAiTransport,
     RecordingTransport,
     ReplayTransport,
@@ -84,11 +85,13 @@ def test_each_mode_picks_its_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     replay = settings_with(monkeypatch)
     live = settings_with(monkeypatch, LLM_MODE="live", ANTHROPIC_API_KEY="k", OPENAI_API_KEY="k")
     record = settings_with(monkeypatch, LLM_MODE="record")
+    cached = settings_with(monkeypatch, LLM_MODE="cached", ANTHROPIC_API_KEY="k")
 
     assert isinstance(transport_for(replay, Provider.ANTHROPIC), ReplayTransport)
     assert isinstance(transport_for(live, Provider.ANTHROPIC), AnthropicTransport)
     assert isinstance(transport_for(live, Provider.OPENAI), OpenAiTransport)
     assert isinstance(transport_for(record, Provider.OPENAI), RecordingTransport)
+    assert isinstance(transport_for(cached, Provider.ANTHROPIC), CachingTransport)
 
 
 def test_scripted_mode_never_builds_a_provider_client(monkeypatch: pytest.MonkeyPatch) -> None:

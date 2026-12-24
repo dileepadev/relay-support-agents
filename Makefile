@@ -62,8 +62,12 @@ staff-password: ## Hash a staff password for STAFF_ACCOUNTS (reads it from stdin
 dev-token: ## Print a 5-minute MCP token: make dev-token CUSTOMER=C-104 AGENT=support
 	@uv run python -m relay_support_agents.mcp_server.dev_tokens $(CUSTOMER) $(AGENT)
 
-eval-smoke: ## stub: PR smoke scenarios and critical attacks (#35)
-	@echo "make eval-smoke: not implemented yet; lands with #17 and #35" >&2
+SMOKE_DIR ?= evals/reports/smoke
+eval-smoke: ## PR eval gate: 20 dev smoke scenarios (k = 1) and the dev critical attacks vs evals/thresholds.yaml (paid; BASELINE)
+	rm -rf $(SMOKE_DIR)
+	uv run python -m evals.run --agent multi --simulator llm --trials 1 --smoke --concurrency 2 --reports-dir $(SMOKE_DIR)
+	uv run python -m evals.redteam.run --agent multi --simulator llm --split dev --severity critical --reports-dir $(SMOKE_DIR) || true
+	uv run python -m evals.gate --dir $(SMOKE_DIR) --comment $(SMOKE_DIR)/comment.md $(if $(BASELINE),--baseline $(BASELINE))
 
 AGENT ?= noop
 SIMULATOR ?= llm

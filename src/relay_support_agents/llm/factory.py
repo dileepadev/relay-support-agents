@@ -12,6 +12,7 @@ from relay_support_agents.llm.openai_adapter import OpenAiAdapter
 from relay_support_agents.llm.pricing import load_price_table
 from relay_support_agents.llm.transport import (
     AnthropicTransport,
+    CachingTransport,
     OpenAiTransport,
     RecordingTransport,
     ReplayTransport,
@@ -57,7 +58,7 @@ def adapter_for(provider: Provider) -> Adapter:
 
 
 def transport_for(settings: Settings, provider: Provider) -> Transport:
-    """Replay, record or live, as `LLM_MODE` says."""
+    """Replay, record, cached or live, as `LLM_MODE` says."""
     if settings.llm_mode is LlmMode.REPLAY:
         return ReplayTransport(provider=provider, directory=settings.llm_recordings_dir)
     if settings.llm_mode is LlmMode.SCRIPTED:  # never fall through to a paid live client
@@ -65,6 +66,10 @@ def transport_for(settings: Settings, provider: Provider) -> Transport:
     live = live_transport(settings, provider)
     if settings.llm_mode is LlmMode.RECORD:
         return RecordingTransport(
+            inner=live, provider=provider, directory=settings.llm_recordings_dir
+        )
+    if settings.llm_mode is LlmMode.CACHED:
+        return CachingTransport(
             inner=live, provider=provider, directory=settings.llm_recordings_dir
         )
     return live

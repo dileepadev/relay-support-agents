@@ -5,7 +5,7 @@ Thank you for your interest in contributing to [Relay Support Agents](https://gi
 Relay Support Agents is safety-first and evaluation-driven: authorization and policy live in code, not prompts, and every change to agents, tools, prompts or policies has to show its effect on the scenario and red-team suites. Read [docs/design.md](docs/design.md) and [docs/engineering-standards.md](docs/engineering-standards.md) before starting a larger change.
 
 > [!Note]
-> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp`, `make api`, `make web`, `make e2e`, `make local-users`, `make dev-token` and `make eval-agent` work now; `make eval-smoke` is a stub that prints the issue that implements it. Run `make help` to list the targets.
+> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp`, `make api`, `make web`, `make e2e`, `make local-users`, `make dev-token`, `make eval-agent`, `make eval-smoke`, `make redteam` and `make judge-calibrate` work now; the last three, like LLM agents in `make eval-agent`, call paid models. Run `make help` to list the targets.
 
 ## Getting Started
 
@@ -70,7 +70,7 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    make eval-agent        # fuller runs, when the change needs them
    ```
 
-   `make eval-agent` takes `AGENT`, `SIMULATOR` (`llm` or `echo`) and `TRIALS`, needs `MIGRATION_DATABASE_URL` (each trial gets its own schema) and writes a report to [evals/reports/](evals/reports/). The `llm` simulator and LLM agents call paid models unless `LLM_MODE=replay`; `make eval-agent AGENT=noop SIMULATOR=echo` checks the harness for free.
+   `make eval-agent` takes `AGENT`, `SIMULATOR` (`llm` or `echo`) and `TRIALS`, needs `MIGRATION_DATABASE_URL` (each trial gets its own schema) and writes a report to [evals/reports/](evals/reports/). The `llm` simulator and LLM agents call paid models unless `LLM_MODE=replay`; `make eval-agent AGENT=noop SIMULATOR=echo` checks the harness for free. `make eval-smoke` runs the 20 dev smoke scenarios (k = 1) and the dev critical attacks with the multi-agent system, then checks them against [evals/thresholds.yaml](evals/thresholds.yaml); pass `BASELINE=` with a smoke report from `main` to check the drop. CI runs the same gate when the repository has the API keys, caching LLM responses (`LLM_MODE=cached`), and posts the result as a PR comment.
 
 7. **Push your changes**  
    Push your changes to your forked repository.
