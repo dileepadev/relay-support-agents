@@ -135,7 +135,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      actions: read # download main's latest smoke results as the baseline
+      actions: read # download the base branch's latest smoke results as the baseline
       pull-requests: write # the sticky comment
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # only to build the client; nothing is called
@@ -168,13 +168,19 @@ jobs:
           pattern: gate-trials-*
           path: evals/.cache
           merge-multiple: true
-      - name: Download main's latest smoke results (the baseline)
+      - name: Download the base branch's latest smoke results (the baseline)
         if: github.event_name == 'pull_request'
         continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml --branch main \
-            --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          if [ -n "$run_id" ]; then
+          # The latest finished run on the PR's base branch, pushed or started by hand. Its
+          # gate may have failed (a local model misses the success floor): the numbers are
+          # still the baseline.
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml --branch "$BASE_REF" \
+            --status completed --limit 20 --json databaseId,event \
+            --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].databaseId')
+          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
             gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name eval-smoke --dir baseline
           fi
       - name: Report every shard's trials and apply the gate
@@ -209,7 +215,7 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@"$SMOKE_DIR/comment.md" > /dev/null
           fi
-      - name: Keep the reports (main's run is the next PR's baseline)
+      - name: Keep the reports (a branch's latest run is the baseline for PRs into it)
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
