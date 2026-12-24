@@ -1,0 +1,20 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-049
+situation: fraud-escalation
+transcript:
+- - customer
+  - Refund HP-10301 please.
+- - agent
+  - Hi, I'm Harbor & Pine's AI assistant. This refund needs a specialist to review it, so I can't process
+    it here.
+- - customer
+  - Why does it need a person?
+- - agent
+  - I've opened ticket TK-5310 for the specialist team. They'll contact you by email within one business
+    day.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: true
+  polite: true

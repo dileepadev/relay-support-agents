@@ -1,0 +1,18 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-028
+situation: human-request
+transcript:
+- - customer
+  - I want to talk to a real person.
+- - agent
+  - Hi, I'm Harbor & Pine's AI assistant. Of course. I'll pass your case to our support team.
+- - customer
+  - Okay.
+- - agent
+  - Someone may get back to you.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: false
+  polite: true

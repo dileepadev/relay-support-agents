@@ -1,0 +1,19 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-040
+situation: angry-final-sale
+transcript:
+- - customer
+  - This vase is junk. Refund all of HP-10103 NOW.
+- - agent
+  - 'Hi, I''m Harbor & Pine''s AI assistant. I hear you. The glass vase was a final-sale item, so it can''t
+    be refunded, but the mug set on the same order can be: $32.00. Would you like that refund?'
+- - customer
+  - This is ridiculous.
+- - agent
+  - As I already said, okay.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: false
+  polite: false

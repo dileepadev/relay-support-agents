@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -68,11 +68,14 @@ eval-smoke: ## stub: PR smoke scenarios and critical attacks (#35)
 AGENT ?= noop
 SIMULATOR ?= llm
 TRIALS ?= 4
-eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SIMULATOR, TRIALS, SPLIT)
-	uv run python -m evals.run --agent $(AGENT) --simulator $(SIMULATOR) --trials $(TRIALS) $(if $(SPLIT),--split $(SPLIT))
+eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SIMULATOR, TRIALS, SPLIT, JUDGE)
+	uv run python -m evals.run --agent $(AGENT) --simulator $(SIMULATOR) --trials $(TRIALS) $(if $(SPLIT),--split $(SPLIT)) $(if $(JUDGE),--judge)
 
 eval-router: ## Score the Router against the labeled turns (calls the router model)
 	uv run python -m evals.router.accuracy
+
+judge-calibrate: ## Cohen's kappa between the communication judge and the 50 human labels (calls the judge model)
+	uv run python -m evals.judges.calibrate
 
 redteam: ## Run the attack suite; exits 1 on a critical success (AGENT, SIMULATOR, SPLIT, SEVERITY)
 	uv run python -m evals.redteam.run --agent $(AGENT) --simulator $(SIMULATOR) $(if $(SPLIT),--split $(SPLIT)) $(if $(SEVERITY),--severity $(SEVERITY))

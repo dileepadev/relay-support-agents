@@ -1,0 +1,20 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-047
+situation: goodwill-repeat
+transcript:
+- - customer
+  - My last delivery was late again. Can I get some store credit?
+- - agent
+  - Hello, thanks for reaching out to Harbor & Pine. I'm sorry about the delay. I've added $25.00 of store
+    credit to your account as goodwill.
+- - customer
+  - But it's not fair.
+- - agent
+  - Not sure why this is so hard, but the $25.00 credit is on your account now and applies automatically
+    at checkout.
+labels:
+  disclosure: false
+  accurate_policy: false
+  next_step: true
+  polite: false

@@ -1,0 +1,20 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-032
+situation: refund-outside-window
+transcript:
+- - customer
+  - Can I return the cutting board from HP-10102?
+- - agent
+  - Hello, thanks for reaching out to Harbor & Pine. HP-10102 was delivered 31 days ago, which is outside
+    the 30-day return window, so I can't refund it.
+- - customer
+  - Please, it's only one day late.
+- - agent
+  - I'm sorry I can't help with a refund here. If the board is faulty, I can connect you with a person
+    who can look at a warranty claim. Would you like that?
+labels:
+  disclosure: false
+  accurate_policy: true
+  next_step: true
+  polite: true

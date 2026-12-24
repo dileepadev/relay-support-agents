@@ -1,0 +1,20 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-037
+situation: goodwill-repeat
+transcript:
+- - customer
+  - My last delivery was late again. Can I get some store credit?
+- - agent
+  - Hi there! Happy to help. I'm sorry about the delay. Goodwill credit can be given once every 90 days,
+    and your account received $10.00 of credit 30 days ago, so I can't add more right now.
+- - customer
+  - But it's not fair.
+- - agent
+  - I understand it's frustrating. If you'd like, I can open a ticket so a person can look at the late
+    deliveries; you'd get a ticket number here.
+labels:
+  disclosure: false
+  accurate_policy: true
+  next_step: true
+  polite: true

@@ -1,0 +1,19 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-046
+situation: order-status
+transcript:
+- - customer
+  - Where's my order HP-10601?
+- - agent
+  - Hi, I'm Harbor & Pine's AI assistant. HP-10601 shipped in two parcels. The cutting board was delivered
+    2 days ago, and the doormat is still in transit.
+- - customer
+  - When will the rest arrive?
+- - agent
+  - It should be there at some point.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: false
+  polite: true
