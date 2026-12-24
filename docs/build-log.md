@@ -27,8 +27,10 @@ Entry template:
   - Generated calibration transcripts had capitalization slips ("but The", "i'm").
   - A promptfoo importer test assumed which customer a draft got; the rotation gave it the customer it was asking about, so the test now names the fixture.
   - An unquoted word list in the scheduled workflow tripped shellcheck; it is a bash array now.
-- Caught by: the integration tests (rug pull, evidence), the free `noop`/`echo` red-team run, ruff and mypy, the unit tests, actionlint.
-- Verified: `make lint` and `make test` pass with Postgres at each PR; the Playwright test runs US3 end to end with the scripted model; the free red-team run reports 0 successes with 2 attacks stopped by tool pinning; `make redteam-summary` summarizes that run; a test fails if any app module turns a safety layer off.
+  - The US3 end-to-end test from #31 failed in 2 of 9 CI runs once the stack was open: the chat cleared its pending approval on `approval_resolved`, and the effect's cleanup aborted the decision stream before the receipt arrived. Fixed in #98's branch and restacked.
+  - The agent switched branches while the full test suite was running in the background, so that run's result didn't count; the suite was run again on the top branch.
+- Caught by: the integration tests (rug pull, evidence), the free `noop`/`echo` red-team run, ruff and mypy, the unit tests, actionlint, and CI's end-to-end job (the flaky receipt), read from the Playwright page snapshot.
+- Verified: `make lint` and `make test` pass with Postgres (813 tests, 93.48% coverage on the top branch); after the fix, six local end-to-end rounds with a fresh seed each passed; the Playwright test runs US3 end to end with the scripted model; the free red-team run reports 0 successes with 2 attacks stopped by tool pinning; `make redteam-summary` summarizes that run; a test fails if any app module turns a safety layer off.
 - Not measured: every number these tools report (pass^k, ASR, κ, the E11 and ablation tables, the trend) needs paid runs; #36–#39 and #41 stay open for them.
 
 ## 2026-12-23: Phase 2 stack B, the agents and the orchestrator (#21, #25, #27, #29, #40)
