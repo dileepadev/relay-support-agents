@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -22,7 +22,7 @@ lint: ## Ruff, formatting, mypy (strict) and markdownlint
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
-	$(MARKDOWNLINT) "**/*.md" "#node_modules" "#.venv"
+	$(MARKDOWNLINT) "**/*.md" "#**/node_modules" "#.venv"
 
 format: ## Fix lint and formatting where possible
 	uv run ruff check --fix .
@@ -43,6 +43,18 @@ mcp: ## Run the MCP server locally on MCP_URL
 
 api: ## Run the agent API locally on API_URL (needs the MCP server: make mcp)
 	uv run python -m relay_support_agents.api
+
+local-users: ## Create local login users relay_api and relay_mcp (LOCAL_*_DB_PASSWORD; local DB only)
+	uv run python -m relay_support_agents.db.local_users
+
+web: ## Run the web app on http://localhost:3000
+	cd web && npm run dev
+
+E2E_DB_HOST ?= localhost:$(or $(POSTGRES_PORT),5432)/relay_support_agents
+e2e: ## Playwright end to end on a fresh seed (scripted model, no cost; needs LOCAL_*_DB_PASSWORD)
+	$(MAKE) seed local-users
+	cd web && E2E_API_DATABASE_URL=postgresql://relay_api:$$LOCAL_API_DB_PASSWORD@$(E2E_DB_HOST) \
+		E2E_MCP_DATABASE_URL=postgresql://relay_mcp:$$LOCAL_MCP_DB_PASSWORD@$(E2E_DB_HOST) npm run e2e
 
 staff-password: ## Hash a staff password for STAFF_ACCOUNTS (reads it from stdin)
 	@uv run python -m relay_support_agents.api.sessions

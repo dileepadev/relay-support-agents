@@ -5,7 +5,7 @@ Thank you for your interest in contributing to [Relay Support Agents](https://gi
 Relay Support Agents is safety-first and evaluation-driven: authorization and policy live in code, not prompts, and every change to agents, tools, prompts or policies has to show its effect on the scenario and red-team suites. Read [docs/design.md](docs/design.md) and [docs/engineering-standards.md](docs/engineering-standards.md) before starting a larger change.
 
 > [!Note]
-> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp`, `make api`, `make dev-token` and `make eval-agent` work now; `make eval-smoke` is a stub that prints the issue that implements it. Run `make help` to list the targets.
+> Relay Support Agents is in early development. `make setup`, `make up`, `make lint`, `make test`, `make migrate`, `make seed`, `make verify-audit`, `make mcp`, `make api`, `make web`, `make e2e`, `make local-users`, `make dev-token` and `make eval-agent` work now; `make eval-smoke` is a stub that prints the issue that implements it. Run `make help` to list the targets.
 
 ## Getting Started
 

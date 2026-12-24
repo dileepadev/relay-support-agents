@@ -45,10 +45,84 @@ jobs:
       - name: Mypy (strict)
         run: uv run mypy
       - name: Markdownlint
-        run: npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#node_modules" "#.venv"
+        run: npx --yes markdownlint-cli2@0.24.2 "**/*.md" "#**/node_modules" "#.venv"
       - name: Unit and integration tests
         env:
           TEST_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
         run: uv run pytest
       - name: Policy engine branch coverage (100%)
         run: uv run coverage report --include="src/relay_support_agents/domain/policy.py" --fail-under=100
+
+  web:
+    name: Web lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Build (type-checks too)
+        run: npm run build
+
+  e2e:
+    name: End to end (Playwright, scripted model, no cost)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: relay_support_agents
+          POSTGRES_USER: relay_support_agents
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relay_support_agents -d relay_support_agents"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
+      LOCAL_API_DB_PASSWORD: ci-only-api-password
+      LOCAL_MCP_DB_PASSWORD: ci-only-mcp-password
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies
+        run: uv sync --locked
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the web app and Chromium
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Seed, create login users, run Playwright
+        run: make e2e
+      - name: Keep the report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
