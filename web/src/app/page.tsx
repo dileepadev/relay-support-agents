@@ -14,6 +14,9 @@ export default function Home() {
         <Link href="/chat" className={buttonVariants()}>
           Customer chat
         </Link>
+        <Link href="/console" className={buttonVariants({ variant: "outline" })}>
+          Approvals console
+        </Link>
       </nav>
     </main>
   );
