@@ -42,6 +42,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 ### Fixed - Unreleased
 
+- Support's answer carries its `ActionRequest` in `request`, not `action`: inside `kind: action`, an `action` object whose first field is also `action` made small models drop that field, the guard's most common rejection on the local model (`invalid_schema`, refs #36)
 - A rejected `ActionRequest` now tells Support the next step for its rejection code (`agents/notices.py`), in fixed text that never repeats the model's words, and the customer simulator answers the confirmation card with exactly `yes` or `no` and copies IDs as given: on the local model, most dev failures were a refund or cancellation proposed before `get_order` or `check_refund_eligibility`, then a second bad request and a ticket (`docs/error-analysis.md`, refs #36)
 - The scheduled runs used `LLM_MODE=cached` with k = 4, which replays the first trial's answers into every trial of a scenario and makes pass^k meaningless; they now sample each trial (#41)
 - The strict-schema check required every tool property, but Claude's strict mode allows optional ones, and six MCP tools have optional arguments: the first real model call would have been refused before it was sent. The check now follows Claude's rules (closed objects, `required` naming real properties), and a contract test renders every MCP tool for each provider (#111)

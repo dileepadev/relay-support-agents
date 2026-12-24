@@ -74,7 +74,9 @@ def test_the_single_agent_uses_one_prompt_and_one_model_for_every_step() -> None
     model = ScriptedModel(
         {
             Role.SUPPORT: [
-                answer(Role.SUPPORT, kind="action", reply=None, escalate=None, action=dict(REQUEST))
+                answer(
+                    Role.SUPPORT, kind="action", reply=None, escalate=None, request=dict(REQUEST)
+                )
             ]
         }
     )

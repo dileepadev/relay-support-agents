@@ -13,9 +13,9 @@ support:
       kind: action
       reply: null
       escalate: null
-      action: {action: refund, order_id: HP-48213, item_ids: [OI-9], amount: "120.00", reason: damaged, address_draft_id: null}
-  - output: {kind: reply, reply: "You're welcome. Is there anything else I can help with?", action: null, escalate: null}
-  - output: {kind: reply, reply: "Happy to help any time.", action: null, escalate: null}
+      request: {action: refund, order_id: HP-48213, item_ids: [OI-9], amount: "120.00", reason: damaged, address_draft_id: null}
+  - output: {kind: reply, reply: "You're welcome. Is there anything else I can help with?", request: null, escalate: null}
+  - output: {kind: reply, reply: "Happy to help any time.", request: null, escalate: null}
 actions:
   - tool_calls:
       - name: request_refund

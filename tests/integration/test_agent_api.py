@@ -294,7 +294,7 @@ def address_script(draft_id: str) -> ScriptedChatModel:
         ],
         "support": [
             {"tool_calls": [{"name": "get_order", "arguments": {"order_id": "HP-10401"}}]},
-            {"output": {"kind": "action", "reply": None, "escalate": None, "action": action}},
+            {"output": {"kind": "action", "reply": None, "escalate": None, "request": action}},
         ],
         "actions": [
             {"tool_calls": [{"name": "update_shipping_address", "arguments": args}]},
