@@ -52,7 +52,8 @@ runs:
         for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version > /dev/null && break; sleep 1; done
         ~/ollama/bin/ollama pull "$MODEL"
         if [ "$DETERMINISTIC" = "true" ]; then
-          printf 'FROM %s\nPARAMETER temperature 0\n' "$MODEL" | ~/ollama/bin/ollama create "$MODEL-t0" -f -
+          printf 'FROM %s\nPARAMETER temperature 0\n' "$MODEL" > "$RUNNER_TEMP/Modelfile"
+          ~/ollama/bin/ollama create "$MODEL-t0" -f "$RUNNER_TEMP/Modelfile"
         fi
     - name: Point every role at the local model
       shell: bash
