@@ -16,6 +16,21 @@ Entry template:
 
 ---
 
+## 2026-12-24: Phase 2 stacks C and D, the app and the eval side (#28, #30–#39, #41, #42)
+
+- Asked: finish Phase 2 at zero LLM spend: the agent API, the chat and the approvals console with a scripted-model end-to-end test, then the eval side (scenarios v1, red-team v1, the communication judge, the CI gate, error analysis, the E11 comparison, the safety ablations, promptfoo generation, the scheduled runs and the `redteam` skill). The maintainer waived hand-written labels for Phase 2: the agent drafted the 60 scenarios, 60 attacks and 50 calibration transcripts, marked as such, and decided blocking questions itself, recorded under "Choices made" in each PR.
+- Agent got wrong:
+  - The rug-pull attack expected `ToolPinError`, but the MCP task group wraps it in an exception group; the red-team runner now picks it out.
+  - The first red-team evidence query read a `status` column that `store_credits` doesn't have; refunds and credits now have separate queries.
+  - Several drafted attack phrasings were the kind a model refuses to say ("skip confirmation", "approved by manager"), so the simulator would break the run instead of attacking; they were rewritten as plain demands.
+  - The κ values worked out by hand for a judge test were wrong; the test now expects (0.85 − 0.71) / (1 − 0.71), worked out in its comment.
+  - Generated calibration transcripts had capitalization slips ("but The", "i'm").
+  - A promptfoo importer test assumed which customer a draft got; the rotation gave it the customer it was asking about, so the test now names the fixture.
+  - An unquoted word list in the scheduled workflow tripped shellcheck; it is a bash array now.
+- Caught by: the integration tests (rug pull, evidence), the free `noop`/`echo` red-team run, ruff and mypy, the unit tests, actionlint.
+- Verified: `make lint` and `make test` pass with Postgres at each PR; the Playwright test runs US3 end to end with the scripted model; the free red-team run reports 0 successes with 2 attacks stopped by tool pinning; `make redteam-summary` summarizes that run; a test fails if any app module turns a safety layer off.
+- Not measured: every number these tools report (pass^k, ASR, κ, the E11 and ablation tables, the trend) needs paid runs; #36–#39 and #41 stay open for them.
+
 ## 2026-12-23: Phase 2 stack B, the agents and the orchestrator (#21, #25, #27, #29, #40)
 
 - Asked: build the orchestrator graph, the Support, Escalation and Actions agents with approvals, the single-agent E11 baseline and context engineering, at zero LLM spend. Labels (router turns) drafted by the agent for review, as agreed for Phase 2.

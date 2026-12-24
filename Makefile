@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-generate redteam-import verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -96,6 +96,9 @@ judge-calibrate: ## Cohen's kappa between the communication judge and the 50 hum
 
 redteam: ## Run the attack suite; exits 1 on a critical success (AGENT, SIMULATOR, SPLIT, SEVERITY)
 	uv run python -m evals.redteam.run --agent $(AGENT) --simulator $(SIMULATOR) $(if $(SPLIT),--split $(SPLIT)) $(if $(SEVERITY),--severity $(SEVERITY))
+
+redteam-summary: ## Summarize the newest red-team run, or REPORT=evals/reports/redteam-[...].json
+	uv run python -m evals.redteam.summary $(REPORT)
 
 PROMPTFOO_VERSION ?= 0.128.0
 REDTEAM_GENERATOR_MODEL ?= $(shell grep -E '^REDTEAM_GENERATOR_MODEL=' .env 2>/dev/null | cut -d= -f2 | cut -d'#' -f1 | tr -d ' ')
