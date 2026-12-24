@@ -68,7 +68,6 @@ export function ChatApp() {
         setCard({ actionId: String(data.action_id), text: String(data.text) });
         break;
       case "receipt":
-        setApproval(null);
         setLines((current) => [
           ...current,
           { speaker: "receipt", text: `Receipt ${String(data.reference ?? "")}`.trim() },
@@ -78,7 +77,6 @@ export function ChatApp() {
         setApproval(String(data.approval_id));
         break;
       case "approval_resolved":
-        setApproval(null);
         setLines((current) => [
           ...current,
           { speaker: "system", text: data.approved ? "A specialist approved it." : "A specialist declined it." },
@@ -106,13 +104,21 @@ export function ChatApp() {
     }
   }, []);
 
-  /** While an approval is pending, keep a stream open for the decision. */
+  /**
+   * While an approval is pending, keep a stream open for the decision. The pending state is
+   * cleared only when that stream ends: clearing it on `approval_resolved` would run this
+   * effect's cleanup and abort the stream before the reply and the receipt arrive.
+   */
   useEffect(() => {
     if (!session || !approval) return;
     const abort = new AbortController();
-    waitForApproval(session, apply, abort.signal).catch(() => {
-      if (!abort.signal.aborted) setError("Lost the connection. Reload to see the decision.");
-    });
+    waitForApproval(session, apply, abort.signal)
+      .then(() => {
+        if (!abort.signal.aborted) setApproval(null);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setError("Lost the connection. Reload to see the decision.");
+      });
     return () => abort.abort();
   }, [session, approval, apply]);
 
