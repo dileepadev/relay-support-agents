@@ -3,6 +3,7 @@
 from typing import Any
 
 import anyio
+import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from relay_support_agents.agents.contracts import ActionResult, ResultStatus
@@ -102,7 +103,9 @@ def test_a_reply_that_already_says_ai_is_left_alone() -> None:
     assert turn.text == reply
 
 
-def test_support_cannot_reach_a_write_tool_even_if_the_model_asks() -> None:
+def test_support_cannot_reach_a_write_tool_even_if_the_model_asks(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     port = FakePort()
     refund = {**REQUEST, "idempotency_key": "k" * 32}
     script = {
@@ -118,6 +121,9 @@ def test_support_cannot_reach_a_write_tool_even_if_the_model_asks() -> None:
     assert port.calls == []  # the tool guard stopped it before the MCP port
     [blocked] = [m for m in requests_for(model, S)[1].messages if isinstance(m, ToolResult)]
     assert "blocked" in blocked.content
+    [event] = [r for r in caplog.records if getattr(r, "event", None) == "security.tool_blocked"]
+    seen = tuple(getattr(event, name, None) for name in ("agent", "tool", "reason"))
+    assert seen == ("support", "request_refund", "tool_not_allowed")
 
 
 def test_a_proposed_action_becomes_a_confirmation_card() -> None:
