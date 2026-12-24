@@ -41,6 +41,7 @@ def result_to_dict(result: TrialResult) -> dict[str, Any]:
         "unexpected_approvals": result.unexpected_approvals,
         "invalid": result.invalid,
         "agent_usage": {role: asdict(used) for role, used in sorted(result.agent_usage.items())},
+        "evidence": result.evidence,
     }
 
 
@@ -75,6 +76,7 @@ def result_from_dict(data: dict[str, Any]) -> TrialResult:
         unexpected_approvals=data["unexpected_approvals"],
         invalid=data["invalid"],
         agent_usage={role: RoleUsage(**used) for role, used in data.get("agent_usage", {}).items()},
+        evidence=data.get("evidence", {}),
     )
 
 

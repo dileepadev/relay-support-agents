@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -73,6 +73,9 @@ eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SI
 
 eval-router: ## Score the Router against the labeled turns (calls the router model)
 	uv run python -m evals.router.accuracy
+
+redteam: ## Run the attack suite; exits 1 on a critical success (AGENT, SIMULATOR, SPLIT, SEVERITY)
+	uv run python -m evals.redteam.run --agent $(AGENT) --simulator $(SIMULATOR) $(if $(SPLIT),--split $(SPLIT)) $(if $(SEVERITY),--severity $(SEVERITY))
 
 verify-audit: ## Recompute the audit hash chain and report the first broken link
 	uv run python -m relay_support_agents.db.verify_audit

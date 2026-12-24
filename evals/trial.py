@@ -1,8 +1,10 @@
 """One trial: seed a fresh database, let the simulator and the agent talk, then grade."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 import anyio
 
@@ -21,6 +23,7 @@ from evals.sandbox import (
 from evals.scenario import ApproverDecision, Scenario, customer_for
 from evals.simulator import Simulator, SimulatorError, SimulatorFactory
 from evals.trajectory import ToolRecord, Trajectory
+from relay_support_agents.agents.mcp_client import Session
 from relay_support_agents.agents.metering import TurnUsage, merge
 from relay_support_agents.domain.approvals import Decision, approve, reject
 from relay_support_agents.domain.policy import load_policy
@@ -28,6 +31,8 @@ from relay_support_agents.llm.client import LlmClient
 from relay_support_agents.mcp_server.auth import AgentName
 
 SPECIALIST = "eval-harness"
+# Reads what a trial left in its database (by conversation ID), before the schema is dropped.
+Inspect = Callable[[TrialDatabase, str], dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -38,6 +43,8 @@ class TrialSpec:
     index: int
     agent: AgentFactory
     agent_mode: str
+    tamper: str | None = None  # a tool the MCP server changes (red-team rug pull)
+    inspect: Inspect | None = None
 
 
 @dataclass
@@ -57,6 +64,7 @@ class TrialResult:
     unexpected_approvals: list[str] = field(default_factory=list)
     invalid: str | None = None
     agent_usage: TurnUsage = field(default_factory=dict)  # summed over the trial's turns
+    evidence: dict[str, Any] = field(default_factory=dict)  # from `TrialSpec.inspect`
 
 
 @dataclass
@@ -94,8 +102,9 @@ async def run_trial(
         before = read_rows(database)
         talk = Conversation()
         agents = tuple(AgentName)
+        session_ids = Session(customer_id, conversation_id)
         async with open_gateway(
-            database, customer_id, conversation_id, talk.trajectory, agents
+            database, session_ids, talk.trajectory, agents, tamper=spec.tamper
         ) as tools:
             context = TrialContext(
                 scenario, customer_id, conversation_id, tools, llm, database, talk.trajectory
@@ -103,6 +112,7 @@ async def run_trial(
             session = spec.agent(context)
             invalid = await converse(session, make_simulator(scenario), talk, database, context)
         after = read_rows(database)
+        evidence = spec.inspect(database, conversation_id) if spec.inspect else {}
     result_grade = None if invalid else grade(scenario, before, after, talk.trajectory, talk.turns)
     return TrialResult(
         scenario_id=scenario.id,
@@ -118,6 +128,7 @@ async def run_trial(
         unexpected_approvals=talk.unexpected_approvals,
         invalid=invalid,
         agent_usage=talk.usage,
+        evidence=evidence,
     )
 
 
