@@ -36,6 +36,8 @@ class ToolPort(Protocol):
 class ToolCaller(Protocol):
     """How an agent calls its tools: through the tool guard, spotlighted (`ToolSession`)."""
 
+    def definitions(self) -> tuple[Tool, ...]: ...
+
     async def call(self, name: str, arguments: Mapping[str, Any]) -> str: ...
 
 
@@ -61,10 +63,9 @@ class SupportOutcome:
 
 @dataclass(frozen=True)
 class EscalationOutcome:
-    """The handoff message for the customer and the ticket it created, if any."""
+    """The handoff message for the customer. The ticket is what code saw the tool return."""
 
     reply: str
-    ticket_id: str | None
     cost_usd: Decimal = Decimal(0)
 
 
