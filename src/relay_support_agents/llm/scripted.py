@@ -10,7 +10,7 @@ router:
   - text: '{"next": "support", "intent": "refund", "reason": "classified_intent"}'
 support:
   - tool_calls: [{name: get_order, arguments: {order_id: HP-10101}}]
-  - output: {kind: reply, reply: "It was delivered.", action: null, escalate: null}
+  - output: {kind: reply, reply: "It was delivered.", request: null, escalate: null}
 ```
 """
 
