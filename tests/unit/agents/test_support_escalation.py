@@ -163,7 +163,10 @@ def test_two_rejected_requests_go_to_the_escalation_agent() -> None:
     assert turn.agents == ("router", "support", "support", "escalation")
     assert turn.text == "A person will follow up (ticket TK-100001)."
     notice = requests_for(model, S)[1].messages[1]
-    rejected = "Your ActionRequest was rejected: order_not_verified. Fix it or ask the customer."
+    rejected = (
+        "Your ActionRequest was rejected: order_not_verified. Call get_order for that order "
+        "first; use only order IDs your tools returned."
+    )
     assert notice == SystemNote(text=rejected)
     rejections = [h.rejection for h in sinks.handoffs if h.contract == "ActionRequest"]
     assert rejections == ["order_not_verified", "order_not_verified"]
