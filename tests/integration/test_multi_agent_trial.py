@@ -17,6 +17,7 @@ from evals.trial import TrialResult, TrialSpec, run_trial
 from relay_support_agents.agents.budget import Budgets
 from relay_support_agents.agents.guards.input import InputLimits
 from relay_support_agents.agents.guards.tools import Limits
+from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.llm.types import Role
 from tests.integration.test_eval_harness import Scripted
 from tests.unit.agents.scripted import ScriptedModel, answer, calls, route
@@ -29,6 +30,7 @@ CONFIG = MultiConfig(
     10,
     ("harborandpine.example",),
     1200,
+    HistoryWindow(compact_turns=8, compact_tokens=20000),
 )
 S, A = Role.SUPPORT, Role.ACTIONS
 LAMP = {"order_id": "HP-48213", "item_ids": ["OI-9"], "amount": "120.00", "reason": "damaged"}
@@ -80,3 +82,5 @@ def test_the_damaged_lamp_goes_through_approval_end_to_end() -> None:
     agent_lines = [text for who, text in result.transcript if who == "agent"]
     assert agent_lines[0].startswith("Refund USD 120.00 for OI-9 on order HP-48213")
     assert "specialist needs to approve" in agent_lines[1]
+    assert set(result.agent_usage) == {"router", "support", "actions"}  # metered per role
+    assert result.agent_usage["actions"].calls == 4  # two runs: a write call, then an answer

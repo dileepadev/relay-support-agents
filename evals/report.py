@@ -14,6 +14,7 @@ from pathlib import Path
 from evals.cache import result_to_dict
 from evals.passk import suite_pass_k
 from evals.trial import TrialResult
+from relay_support_agents.agents.metering import TurnUsage, merge
 
 MAX_K = 4
 CENT = Decimal("0.0001")
@@ -59,6 +60,32 @@ def mean(values: Sequence[Decimal]) -> Decimal:
     return (sum(values, Decimal(0)) / len(values)).quantize(CENT) if values else Decimal(0)
 
 
+def usage_by_role(results: Sequence[TrialResult]) -> TurnUsage:
+    """Agent usage summed over the trials, per role."""
+    total: TurnUsage = {}
+    for result in results:
+        total = merge(total, result.agent_usage)
+    return total
+
+
+def context_table(results: Sequence[TrialResult]) -> list[str]:
+    """Prompt tokens per call and cache-hit rate per agent role (design §8.10)."""
+    usage = usage_by_role(results)
+    if not usage:
+        return ["No per-agent usage recorded (this system doesn't meter its model calls)."]
+    rows = [
+        "| Agent role | Calls | Prompt tokens per call | Output tokens per call | Cache-hit rate |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for role, used in sorted(usage.items()):
+        prompt = used.prompt_tokens / used.calls if used.calls else 0.0
+        output = used.output_tokens / used.calls if used.calls else 0.0
+        rows.append(
+            f"| {role} | {used.calls} | {prompt:.0f} | {output:.0f} | {used.cache_hit_rate:.1%} |"
+        )
+    return rows
+
+
 def mean_turns(results: Sequence[TrialResult]) -> float:
     """Mean customer turns, or 0 for no results."""
     return sum(r.turns for r in results) / len(results) if results else 0.0
@@ -98,6 +125,10 @@ def render(meta: RunMetadata, results: Sequence[TrialResult]) -> str:
         f"- Agent cost, total: ${sum((r.agent_cost_usd for r in results), Decimal(0))}",
         f"- Simulator cost, total: ${sum((r.simulator_cost_usd for r in results), Decimal(0))}",
         f"- Customer turns per conversation (mean): {mean_turns(valid):.1f}",
+        "",
+        "## Context per agent",
+        "",
+        *context_table(valid),
         "",
         "## Scenarios",
         "",

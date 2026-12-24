@@ -111,6 +111,6 @@ class SupportLlmAgent:
         self._spec = spec
 
     async def run(self, run: AgentRun) -> SupportOutcome:
-        view = support_view(run.case, run.message, run.notices)
-        end = await run_loop(self._model, self._spec, view, run.tools)
+        view = support_view(run.case, run.message, run.window)
+        end = await run_loop(self._model, self._spec, view, run.tools, run.notices)
         return outcome_of(end, run.case)

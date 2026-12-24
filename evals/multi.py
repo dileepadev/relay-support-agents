@@ -22,11 +22,14 @@ from relay_support_agents.agents.conversation import Conversation, TurnReply
 from relay_support_agents.agents.escalation import EscalationLlmAgent
 from relay_support_agents.agents.guards.input import InputLimits, PatternScorer
 from relay_support_agents.agents.handoff import HandoffRecord, record_handoff
+from relay_support_agents.agents.metering import UsageMeter
+from relay_support_agents.agents.notices import operator_notices
 from relay_support_agents.agents.orchestrator import GraphDeps, build_graph
 from relay_support_agents.agents.ports import Agents, ChatModel
 from relay_support_agents.agents.resume import Resume, ResumeKind
 from relay_support_agents.agents.single import single_agents
 from relay_support_agents.agents.support import SupportLlmAgent
+from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.config import AgentMode, Settings
 from relay_support_agents.domain.conversations import add_risk_flag
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
@@ -41,6 +44,8 @@ class MultiConfig:
     chat_rate_limit: int
     store_domains: tuple[str, ...]
     max_reply_chars: int
+    window: HistoryWindow
+    operator_notices: tuple[str, ...] = ()
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "MultiConfig":
@@ -50,6 +55,8 @@ class MultiConfig:
             settings.chat_rate_limit_per_minute,
             settings.store_link_domains,
             settings.max_reply_chars,
+            HistoryWindow(settings.context_compact_turns, settings.context_compact_tokens),
+            operator_notices(settings),
         )
 
 
@@ -93,6 +100,8 @@ def graph_deps(
         limiter=RateLimiter(limit=config.chat_rate_limit),
         scorer=PatternScorer(),
         store_domains=config.store_domains,
+        window=config.window,
+        operator_notices=config.operator_notices,
         max_reply_chars=config.max_reply_chars,
         record_handoff=handoff_writer(context.database),
         flag_conversation=flag_writer(context.database),
@@ -102,7 +111,7 @@ def graph_deps(
 
 
 def as_reply(turn: TurnReply) -> AgentReply:
-    return AgentReply(turn.text, turn.agents, turn.asks_confirmation, turn.cost_usd)
+    return AgentReply(turn.text, turn.agents, turn.asks_confirmation, turn.cost_usd, turn.usage)
 
 
 @dataclass
@@ -126,8 +135,9 @@ def multi_session(
     config: MultiConfig,
     mode: AgentMode = AgentMode.MULTI,
 ) -> MultiSession:
-    deps = graph_deps(context, model, config, mode)
-    return MultiSession(Conversation(build_graph(InMemorySaver()), deps))
+    meter = UsageMeter(model)  # every agent's calls go through it: usage per role, per turn
+    deps = graph_deps(context, meter, config, mode)
+    return MultiSession(Conversation(build_graph(InMemorySaver()), deps, meter))
 
 
 def session_for(context: TrialContext, mode: AgentMode) -> AgentSession:

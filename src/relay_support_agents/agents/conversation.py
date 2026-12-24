@@ -6,7 +6,7 @@ runtime context for that run only, so it is never written to a checkpoint.
 """
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, cast
 
@@ -14,6 +14,7 @@ import anyio
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
+from relay_support_agents.agents.metering import TurnUsage, UsageMeter
 from relay_support_agents.agents.orchestrator import (
     GraphDeps,
     TurnState,
@@ -37,16 +38,21 @@ class TurnReply:
     agents: tuple[str, ...]
     asks_confirmation: bool
     cost_usd: Decimal
+    usage: TurnUsage = field(default_factory=dict)
 
 
 class Conversation:
     """Runs turns for one conversation; state lives in the checkpointer, keyed by its ID."""
 
     def __init__(
-        self, graph: CompiledStateGraph[TurnState, GraphDeps, TurnState, TurnState], deps: GraphDeps
+        self,
+        graph: CompiledStateGraph[TurnState, GraphDeps, TurnState, TurnState],
+        deps: GraphDeps,
+        meter: UsageMeter | None = None,
     ) -> None:
         self.graph = graph
         self.deps = deps
+        self.meter = meter  # the meter the agents' model goes through, if any
         self.config: RunnableConfig = {"configurable": {"thread_id": deps.conversation_id}}
 
     async def respond(self, text: str) -> TurnReply:
@@ -70,7 +76,26 @@ class Conversation:
             agents=() if single else tuple(state.get("agents", [])),
             asks_confirmation=bool(state.get("asks_confirmation")),
             cost_usd=Decimal(state.get("cost", "0")),
+            usage=self.log_usage(),
         )
+
+    def log_usage(self) -> TurnUsage:
+        """The turn's tokens and cache-hit rate per role, logged for traces."""
+        usage = self.meter.take() if self.meter else {}
+        for role, used in sorted(usage.items()):
+            logger.info(
+                "turn usage",
+                extra={
+                    "event": "turn.usage",
+                    "conversation_id": self.deps.conversation_id,
+                    "role": role,
+                    "calls": used.calls,
+                    "prompt_tokens": used.prompt_tokens,
+                    "output_tokens": used.output_tokens,
+                    "cache_hit_rate": round(used.cache_hit_rate, 3),
+                },
+            )
+        return usage
 
     async def timed_out(self) -> TurnReply:
         logger.warning("turn timed out", extra={"event": "turn.timeout"})
@@ -82,4 +107,4 @@ class Conversation:
         await self.graph.aupdate_state(
             self.config, {"case": dump(case), "reply": text}, as_node="finish"
         )
-        return TurnReply(text, (), False, Decimal(0))
+        return TurnReply(text, (), False, Decimal(0), self.log_usage())

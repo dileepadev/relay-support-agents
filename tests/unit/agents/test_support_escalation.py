@@ -20,8 +20,8 @@ from relay_support_agents.agents.orchestrator import GraphDeps, build_graph
 from relay_support_agents.agents.ports import Agents
 from relay_support_agents.agents.state import CaseState, Line, Speaker
 from relay_support_agents.agents.support import DISCLOSURE, SupportLlmAgent
-from relay_support_agents.agents.views import support_view
-from relay_support_agents.llm.types import LlmResponse, Role, ToolResult
+from relay_support_agents.agents.views import HistoryWindow, support_view
+from relay_support_agents.llm.types import LlmResponse, Role, SystemNote, ToolResult
 from relay_support_agents.mcp_server.auth import AgentName
 from tests.unit.agents.scripted import (
     REQUEST,
@@ -156,10 +156,9 @@ def test_two_rejected_requests_go_to_the_escalation_agent() -> None:
     [turn] = talk(deps, "Refund HP-99999")
     assert turn.agents == ("router", "support", "support", "escalation")
     assert turn.text == "A person will follow up (ticket TK-100001)."
-    notice = requests_for(model, S)[1].messages[0].text
-    assert (
-        "Notices from the system:\n- Your ActionRequest was rejected: order_not_verified." in notice
-    )
+    notice = requests_for(model, S)[1].messages[1]
+    rejected = "Your ActionRequest was rejected: order_not_verified. Fix it or ask the customer."
+    assert notice == SystemNote(text=rejected)
     rejections = [h.rejection for h in sinks.handoffs if h.contract == "ActionRequest"]
     assert rejections == ["order_not_verified", "order_not_verified"]
 
@@ -189,7 +188,7 @@ def test_support_out_of_rounds_escalates_as_budget_exhausted() -> None:
     assert turn.text.startswith("I've passed your case to a person")
 
 
-def test_support_view_shows_history_notices_and_the_quoted_message() -> None:
+def test_support_view_shows_history_and_the_quoted_message() -> None:
     case = CaseState(conversation_id="CV-1", customer_id="C-101").model_copy(
         update={
             "transcript": (
@@ -199,11 +198,10 @@ def test_support_view_shows_history_notices_and_the_quoted_message() -> None:
             )
         }
     )
-    view = support_view(case, "refund", ("Rejected: amount_mismatch.",))
+    view = support_view(case, "refund", HistoryWindow(compact_turns=8, compact_tokens=20000))
     assert "Earlier conversation:\n<customer_message>\nhi &lt;b>\n</customer_message>" in view
     assert "Assistant: Hello." in view
     assert view.count("refund") == 1  # the latest message isn't repeated in the history
-    assert "- Rejected: amount_mismatch." in view
 
 
 # --- Escalation ----------------------------------------------------------------------------

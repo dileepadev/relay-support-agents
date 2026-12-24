@@ -21,6 +21,7 @@ from relay_support_agents.llm.types import (
     ParsedResponse,
     Provider,
     StopReason,
+    SystemNote,
     ToolCall,
     ToolResult,
     ToolSpec,
@@ -128,6 +129,8 @@ def render_messages(messages: tuple[Message, ...]) -> list[JsonObject]:
                 rendered.append({"role": "user", "content": [block]})
         elif isinstance(message, UserText):
             rendered.append({"role": "user", "content": [{"type": "text", "text": message.text}]})
+        elif isinstance(message, SystemNote):
+            rendered.append({"role": "system", "content": [{"type": "text", "text": message.text}]})
         else:
             rendered.append(render_assistant(message))
     return rendered

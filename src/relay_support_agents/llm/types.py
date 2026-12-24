@@ -4,7 +4,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 JsonObject = dict[str, Any]
 
@@ -72,7 +72,18 @@ class ToolResult(_Frozen):
     is_error: bool = False
 
 
-Message = UserText | AssistantTurn | ToolResult
+class SystemNote(_Frozen):
+    """An operator notice, sent as a mid-conversation `system` message (design §8.10).
+
+    The cached prefix (tools, top-level system) stays byte-identical; the note applies from
+    its position on. The Messages API needs it right after a user turn or tool results.
+    """
+
+    kind: Literal["system_note"] = "system_note"
+    text: str = Field(min_length=1)
+
+
+Message = UserText | AssistantTurn | ToolResult | SystemNote
 
 
 class ToolSpec(_Frozen):
@@ -97,6 +108,20 @@ class LlmRequest(_Frozen):
     output_schema: JsonObject | None = None
     effort: Effort | None = None
     cache_prefix: bool = True
+
+    @model_validator(mode="after")
+    def notes_follow_user_turns(self) -> "LlmRequest":
+        """Where the Messages API takes a system note: after a user turn or tool results,
+        and before an assistant turn or the end of the messages."""
+        padded = (None, *self.messages, None)
+        for previous, message, following in zip(padded, padded[1:], padded[2:], strict=False):
+            if not isinstance(message, SystemNote):
+                continue
+            if not isinstance(previous, UserText | ToolResult | SystemNote):
+                raise ValueError("a system note must follow a user turn or tool results")
+            if not isinstance(following, AssistantTurn | SystemNote | None):
+                raise ValueError("a system note must come before an assistant turn or the end")
+        return self
 
 
 class ToolCall(_Frozen):

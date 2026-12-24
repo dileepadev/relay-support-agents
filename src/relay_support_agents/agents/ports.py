@@ -14,6 +14,7 @@ from mcp_types import Tool
 from relay_support_agents.agents.contracts import ActionRequest, ActionResult
 from relay_support_agents.agents.mcp_client import ToolReply
 from relay_support_agents.agents.state import CaseState
+from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.llm.types import LlmRequest, LlmResponse, Role
 from relay_support_agents.mcp_server.auth import AgentName
 from relay_support_agents.mcp_server.services.tickets import EscalationReason
@@ -43,11 +44,16 @@ class ToolCaller(Protocol):
 
 @dataclass(frozen=True)
 class AgentRun:
-    """What one agent run gets: its view of the case, the message, its tools, notices."""
+    """What one agent run gets: its view of the case, the message, its tools, notices.
+
+    `notices` (operator switches, handoff rejections) reach the model as system notes;
+    `window` says when the conversation history is compacted.
+    """
 
     case: CaseState
     message: str
     tools: ToolCaller
+    window: HistoryWindow
     notices: tuple[str, ...] = ()
 
 

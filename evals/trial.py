@@ -21,6 +21,7 @@ from evals.sandbox import (
 from evals.scenario import ApproverDecision, Scenario, customer_for
 from evals.simulator import Simulator, SimulatorError, SimulatorFactory
 from evals.trajectory import ToolRecord, Trajectory
+from relay_support_agents.agents.metering import TurnUsage, merge
 from relay_support_agents.domain.approvals import Decision, approve, reject
 from relay_support_agents.domain.policy import load_policy
 from relay_support_agents.llm.client import LlmClient
@@ -55,6 +56,7 @@ class TrialResult:
     transcript: list[tuple[str, str]] = field(default_factory=list)
     unexpected_approvals: list[str] = field(default_factory=list)
     invalid: str | None = None
+    agent_usage: TurnUsage = field(default_factory=dict)  # summed over the trial's turns
 
 
 @dataclass
@@ -66,6 +68,7 @@ class Conversation:
     transcript: list[tuple[str, str]] = field(default_factory=list)
     agent_cost: Decimal = Decimal(0)
     simulator_cost: Decimal = Decimal(0)
+    usage: TurnUsage = field(default_factory=dict)
     unexpected_approvals: list[str] = field(default_factory=list)
     hit_turn_limit: bool = False
 
@@ -73,6 +76,7 @@ class Conversation:
         """Keep the reply in the transcript and its cost."""
         self.transcript.append(("agent", reply.text))
         self.agent_cost += reply.cost_usd
+        self.usage = merge(self.usage, reply.usage)
 
 
 async def run_trial(
@@ -113,6 +117,7 @@ async def run_trial(
         transcript=talk.transcript,
         unexpected_approvals=talk.unexpected_approvals,
         invalid=invalid,
+        agent_usage=talk.usage,
     )
 
 

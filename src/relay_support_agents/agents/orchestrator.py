@@ -66,6 +66,7 @@ from relay_support_agents.agents.templates import (
 )
 from relay_support_agents.agents.tool_access import WRITE_TOOLS
 from relay_support_agents.agents.tool_session import ToolSession
+from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.config import AgentMode
 from relay_support_agents.llm.client import LlmStopError
 from relay_support_agents.llm.transport import LlmProviderError
@@ -138,6 +139,8 @@ class GraphDeps:
     record_handoff: HandoffSink
     flag_conversation: FlagSink
     clock: Callable[[], datetime]
+    window: HistoryWindow
+    operator_notices: tuple[str, ...] = ()  # from the switches, as system notes for Support
     agent_mode: str = "multi"
     approval_token: str | None = None  # set for one resume only; never checkpointed
 
@@ -287,7 +290,8 @@ async def support_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     if reason is not None:
         return to_code_escalation(case, reason)
     session = ToolSession(identity(case, AgentName.SUPPORT), deps.port, case, deps.budgets.tools)
-    run = AgentRun(case, state["message"], session, tuple(state.get("notices", [])))
+    notices = (*deps.operator_notices, *state.get("notices", []))
+    run = AgentRun(case, state["message"], session, deps.window, notices)
     agents = [*state.get("agents", []), "support"]
     try:
         outcome = await deps.agents.support.run(run)
@@ -338,7 +342,7 @@ async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     if reason is not None:
         return to_code_escalation(case, reason)
     session = ToolSession(identity(case, AgentName.ACTIONS), deps.port, case, deps.budgets.tools)
-    run = AgentRun(case, "", session)  # no customer text reaches Actions
+    run = AgentRun(case, "", session, deps.window)  # no customer text reaches Actions
     try:
         outcome = await deps.agents.actions.run(run, request, deps.approval_token)
     except AGENT_FAILURES:
@@ -433,7 +437,7 @@ async def escalation_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     agent = identity(case, AgentName.ESCALATION)
     session = ToolSession(agent, deps.port, case, deps.budgets.tools)
     try:
-        run = AgentRun(case, state["message"], session)
+        run = AgentRun(case, state["message"], session, deps.window)
         outcome = await deps.agents.escalation.run(run, reason)
     except AGENT_FAILURES:
         return {**to_code_escalation(session.case, reason), "agents": agents}

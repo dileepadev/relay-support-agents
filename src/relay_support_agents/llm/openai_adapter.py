@@ -15,6 +15,7 @@ from relay_support_agents.llm.types import (
     ParsedResponse,
     Provider,
     StopReason,
+    SystemNote,
     Usage,
     UserText,
 )
@@ -70,6 +71,8 @@ def render_message(message: Message) -> JsonObject:
     """One chat message."""
     if isinstance(message, UserText):
         return {"role": "user", "content": message.text}
+    if isinstance(message, SystemNote):
+        return {"role": "system", "content": message.text}
     if isinstance(message, AssistantTurn) and message.provider is Provider.OPENAI:
         text = "".join(str(block.get("text", "")) for block in message.content)
         return {"role": "assistant", "content": text}

@@ -16,6 +16,18 @@ Entry template:
 
 ---
 
+## 2026-12-23: Phase 2 stack B, the agents and the orchestrator (#21, #25, #27, #29, #40)
+
+- Asked: build the orchestrator graph, the Support, Escalation and Actions agents with approvals, the single-agent E11 baseline and context engineering, at zero LLM spend. Labels (router turns) drafted by the agent for review, as agreed for Phase 2.
+- Agent got wrong:
+  - A probe showed that new input on a thread paused at LangGraph's `interrupt()` drops the interrupt, so a later `Command(resume=...)` does nothing. Approvals wait in the checkpointed case instead and resume through a `resume` input; this deviates from the design's `interrupt()` and may need an ADR.
+  - A resumed approval write was blocked as a duplicate call by the tool guard; approved and secure-input resumes now allow the write tools again.
+  - The first checkpoint test for the approval token matched hex text and passed for the wrong reason. It now searches the raw bytes, with a positive control.
+  - Test approval tokens were shorter than the tool schema allows; a router test used a reason code that doesn't exist.
+- Caught by: the integration tests (restart, approval resume), mypy, and the positive control.
+- Verified: `make lint` and `make test` pass with Postgres at each PR. The damaged-lamp scenario runs end to end through approval with scripted models; a conversation survives a restart mid-approval; the approval token never reaches a checkpoint; Support and Escalation tokens are refused every write tool; the cached prefix (system and tools) is byte-identical across conversations; compaction keeps the held action, eligibility, ticket and events.
+- Not measured: router accuracy, task success, tokens per turn and cache-hit rate need paid runs (#36, #37); the tooling reports them.
+
 ## 2026-12-22: Phase 2 stack A, agent identity and guards (#22, #26, #23, #24)
 
 - Asked: start Phase 2 with the security layer: per-agent MCP tokens and pinned tool lists, the handoff contracts and guard, the tool guard and spotlighting, and the input and output guards, at zero LLM spend.
