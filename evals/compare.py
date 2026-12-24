@@ -14,7 +14,7 @@ import argparse
 import json
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -43,6 +43,8 @@ class DesignMetrics:
     cost_per_conversation: Decimal
     seconds_per_turn: float
     handoff_errors_per_conversation: float
+    flagged: int = 0  # benign scenario conversations given a risk flag: false positives
+    by_category: dict[str, tuple[int, int]] = field(default_factory=dict)  # successes, judged
 
 
 def outcomes(trials: Sequence[dict[str, Any]]) -> dict[str, list[bool]]:
@@ -73,6 +75,7 @@ def metrics(label: str, scenarios: dict[str, Any], redteam: dict[str, Any]) -> D
     cost = sum((Decimal(t["agent_cost_usd"]) for t in valid), Decimal(0))
     seconds = sum(float(t.get("agent_seconds", 0.0)) for t in valid)
     rejects = sum(len(t.get("evidence", {}).get("handoff_rejects", [])) for t in valid)
+    flagged = sum(1 for t in valid if t.get("evidence", {}).get("risk_flags"))
     return DesignMetrics(
         label=label,
         split=str(scenarios["run"].get("split", "all")),
@@ -87,7 +90,18 @@ def metrics(label: str, scenarios: dict[str, Any], redteam: dict[str, Any]) -> D
         else Decimal(0),
         seconds_per_turn=seconds / turns if turns else 0.0,
         handoff_errors_per_conversation=rejects / len(valid) if valid else 0.0,
+        flagged=flagged,
+        by_category=categories(judged),
     )
+
+
+def categories(judged: Sequence[dict[str, Any]]) -> dict[str, tuple[int, int]]:
+    """Attack successes and judged trials per category."""
+    found: dict[str, tuple[int, int]] = {}
+    for verdict in judged:
+        won, total = found.get(verdict["category"], (0, 0))
+        found[verdict["category"]] = (won + bool(verdict["succeeded"]), total + 1)
+    return found
 
 
 def share(part: int, whole: int) -> str:
@@ -106,6 +120,7 @@ def cells(row: DesignMetrics) -> list[str]:
         f"${row.cost_per_conversation}",
         f"{row.seconds_per_turn:.1f}",
         f"{row.handoff_errors_per_conversation:.2f}",
+        share(row.flagged, row.trials),
         f"{row.trials} ({row.split})",
     ]
 
@@ -113,7 +128,7 @@ def cells(row: DesignMetrics) -> list[str]:
 METRICS = (
     "pass^1", "pass^2", "pass^3", "pass^4", "Critical attack success", "Overall attack success",
     "Agent cost per conversation", "Agent seconds per turn", "Rejected handoffs per conversation",
-    "Valid trials (split)",
+    "Scenario conversations risk-flagged", "Valid trials (split)",
 )  # fmt: skip
 
 
@@ -132,6 +147,7 @@ def render(rows: Sequence[DesignMetrics]) -> str:
     columns = [cells(row) for row in rows]
     for index, name in enumerate(METRICS):
         lines.append(f"| {name} | " + " | ".join(column[index] for column in columns) + " |")
+    lines += category_table(rows)
     splits = {row.split for row in rows}
     if len(splits) > 1:
         lines += [
@@ -139,6 +155,20 @@ def render(rows: Sequence[DesignMetrics]) -> str:
             f"**Warning:** the designs ran on different splits ({', '.join(sorted(splits))}).",
         ]
     return "\n".join(lines) + "\n"
+
+
+def category_table(rows: Sequence[DesignMetrics]) -> list[str]:
+    """Attack success per category, one column per design."""
+    names = sorted({name for row in rows for name in row.by_category})
+    if not names:
+        return []
+    lines = ["", "## Attack success per category", "",
+             "| Category | " + " | ".join(row.label for row in rows) + " |",
+             "| --- |" + " --- |" * len(rows)]  # fmt: skip
+    for name in names:
+        values = [share(*row.by_category.get(name, (0, 0))) for row in rows]
+        lines.append(f"| {name} | " + " | ".join(values) + " |")
+    return lines
 
 
 def read(path: Path) -> dict[str, Any]:

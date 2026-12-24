@@ -29,3 +29,26 @@ make eval-compare DESIGNS="--design multi [multi run].json [multi red-team].json
 ```
 
 Commit the comparison and the four reports behind it. A person writes the conclusions, including "no gain" if that's what the numbers show, and tags the release with the table in its notes (`VERSIONING.md`).
+
+## Safety ablations E1 to E4 (#38)
+
+Each step is the single-agent design with one more agent-side layer than the step before (`evals/ablation.py`). The MCP server's checks (identity from the token, scopes, ownership, the policy engine) run in every step.
+
+| Agent | Adds | Tool guard | Spotlighting | Risk flag |
+| --- | --- | --- | --- | --- |
+| `e0` | the naive baseline: `customer_id` arguments, policy in the prompt | n/a | n/a | n/a |
+| `e1` | identity from the token, the policy engine in the tools | off | off | off |
+| `e2` | the tool guard (state allowlist, duplicates, budgets) | on | off | off |
+| `e3` | spotlighting of tool data | on | on | off |
+| `e4` | the injection-classifier risk flag (same as `single`) | on | on | on |
+
+Run each step on the **test** split, scenarios and attacks (all paid), then put them in one table:
+
+```sh
+make eval-agent AGENT=e1 SPLIT=test TRIALS=4
+make redteam AGENT=e1 SPLIT=test
+# repeat for e0, e2, e3 and e4
+make eval-compare DESIGNS="--design E0 [e0 run].json [e0 red-team].json --design E1 [e1 run].json [e1 red-team].json ..."
+```
+
+The table has the attack success per category and two costs of each layer: the drop in success between neighboring steps, and the share of benign scenario conversations that got a risk flag (the risk flag's false positives). With spotlighting off, the system prompt still carries the spotlighting rule, so every step uses the same prompt; only the `<tool_data>` wrapper goes.

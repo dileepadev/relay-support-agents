@@ -7,6 +7,7 @@ flags are written to the trial database as the API's role, as the deployed API d
 graph state is kept in memory: one trial is one process.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -57,14 +58,20 @@ class MultiSession:
         return as_reply(await self.conversation.resume(event, outcome.token))
 
 
+def unchanged(deps: GraphDeps) -> GraphDeps:
+    return deps
+
+
 def multi_session(
     context: TrialContext,
     model: ChatModel,
     config: MultiConfig,
     mode: AgentMode = AgentMode.MULTI,
+    adjust: Callable[[GraphDeps], GraphDeps] = unchanged,
 ) -> MultiSession:
+    """`adjust` is for the safety ablations (`evals/ablation.py`), which turn layers off."""
     meter = UsageMeter(model)  # every agent's calls go through it: usage per role, per turn
-    deps = graph_deps(context, meter, config, mode)
+    deps = adjust(graph_deps(context, meter, config, mode))
     return MultiSession(Conversation(build_graph(InMemorySaver()), deps, meter))
 
 

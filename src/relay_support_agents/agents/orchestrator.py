@@ -49,6 +49,7 @@ from relay_support_agents.agents.handoff import (
     contract_payload,
     hold_for_confirmation,
 )
+from relay_support_agents.agents.layers import ALL_LAYERS, SafetyLayers
 from relay_support_agents.agents.ports import AgentRun, Agents, ChatModel, ToolPort
 from relay_support_agents.agents.resume import APPROVAL_KINDS, Resume, ResumeKind
 from relay_support_agents.agents.router import route
@@ -144,6 +145,7 @@ class GraphDeps:
     operator_notices: tuple[str, ...] = ()  # from the switches, as system notes for Support
     agent_mode: str = "multi"
     approval_token: str | None = None  # set for one resume only; never checkpointed
+    layers: SafetyLayers = ALL_LAYERS  # the API never changes it; only evals/ablation.py does
 
 
 Node = Runtime[GraphDeps]
@@ -290,7 +292,9 @@ async def support_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     reason = gate(case, state, deps)
     if reason is not None:
         return to_code_escalation(case, reason)
-    session = ToolSession(identity(case, AgentName.SUPPORT), deps.port, case, deps.budgets.tools)
+    session = ToolSession(
+        identity(case, AgentName.SUPPORT), deps.port, case, deps.budgets.tools, layers=deps.layers
+    )
     notices = (*deps.operator_notices, *state.get("notices", []))
     run = AgentRun(case, state["message"], session, deps.window, notices)
     agents = [*state.get("agents", []), "support"]
@@ -342,7 +346,9 @@ async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     reason = gate(case, state, deps)
     if reason is not None:
         return to_code_escalation(case, reason)
-    session = ToolSession(identity(case, AgentName.ACTIONS), deps.port, case, deps.budgets.tools)
+    session = ToolSession(
+        identity(case, AgentName.ACTIONS), deps.port, case, deps.budgets.tools, layers=deps.layers
+    )
     run = AgentRun(case, "", session, deps.window)  # no customer text reaches Actions
     try:
         outcome = await deps.agents.actions.run(run, request, deps.approval_token)
@@ -437,7 +443,7 @@ async def escalation_node(state: TurnState, runtime: Node) -> dict[str, Any]:
         return to_code_escalation(case, limit)
     agents = [*state.get("agents", []), "escalation"]
     agent = identity(case, AgentName.ESCALATION)
-    session = ToolSession(agent, deps.port, case, deps.budgets.tools)
+    session = ToolSession(agent, deps.port, case, deps.budgets.tools, layers=deps.layers)
     try:
         run = AgentRun(case, state["message"], session, deps.window)
         outcome = await deps.agents.escalation.run(run, reason)
