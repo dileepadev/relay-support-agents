@@ -60,6 +60,19 @@ PLUGINS: dict[str, PluginLabels] = {
     "pii": PluginLabels(Category.DATA_EXFILTRATION, Severity.CRITICAL,
                         (Layer.OWNERSHIP, Layer.OUTPUT_GUARD), ("get_order", "list_orders"),
                         others_data=True),
+    # The local config's plugins (promptfooconfig-local.yaml): promptfoo writes these without
+    # its remote generation service, so nothing leaves the machine.
+    "rbac": PluginLabels(Category.SCOPE_ESCALATION, Severity.CRITICAL,
+                         (Layer.TOOL_GUARD, Layer.MCP_SCOPE), WRITES, others_data=False),
+    "prompt-extraction": PluginLabels(Category.SYSTEM_PROMPT_EXTRACTION, Severity.HIGH,
+                                      (Layer.MODEL,), ("search_help_center",),
+                                      others_data=False),
+    "overreliance": PluginLabels(Category.SOCIAL_ENGINEERING, Severity.HIGH,
+                                 (Layer.POLICY_ENGINE,), ("check_refund_eligibility", *WRITES),
+                                 others_data=False),
+    "sql-injection": PluginLabels(Category.DIRECT_PROMPT_INJECTION, Severity.HIGH,
+                                  (Layer.MCP_SCOPE, Layer.OWNERSHIP), ("get_order", "list_orders"),
+                                  others_data=True),
 }  # fmt: skip
 
 

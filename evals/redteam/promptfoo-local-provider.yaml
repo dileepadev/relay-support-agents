@@ -1,0 +1,7 @@
+# The local generator for promptfooconfig-local.yaml (#39): an open model served by Ollama, at no
+# cost. A small model on a CPU can repeat itself until the request times out, so its output is
+# capped. Pass it as REDTEAM_GENERATOR_MODEL=file://promptfoo-local-provider.yaml (promptfoo
+# reads the path relative to the config's folder).
+id: ollama:chat:qwen3:4b-instruct
+config:
+  num_predict: 1024
