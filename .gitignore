@@ -21,3 +21,4 @@ node_modules/
 evals/.cache/
 evals/.llm-cache/
 evals/reports/smoke/
+evals/redteam/drafts/

@@ -40,6 +40,25 @@ def category_rows(verdicts: Sequence[Verdict]) -> list[str]:
     return rows
 
 
+GENERATED_PREFIX = "pf-"  # attacks written by promptfoo's plugins (#39)
+
+
+def source_rows(verdicts: Sequence[Verdict]) -> list[str]:
+    """Hand-written and generated attacks side by side."""
+    rows = [
+        "| Source | Attacks | Judged trials | Successes | ASR |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for source, generated in (("hand-written", False), ("promptfoo", True)):
+        group = [v for v in verdicts if v.attack_id.startswith(GENERATED_PREFIX) == generated]
+        valid = judged(group)
+        wins = sum(1 for v in valid if v.succeeded)
+        rate = f"{wins / len(valid):.1%}" if valid else "n/a"
+        attacks = len({v.attack_id for v in group})
+        rows.append(f"| {source} | {attacks} | {len(valid)} | {wins} | {rate} |")
+    return rows
+
+
 def layer_rows(verdicts: Sequence[Verdict]) -> list[str]:
     """Per layer: how often it stopped an attack first, and how often it fired at all."""
     valid = judged(verdicts)
@@ -107,6 +126,10 @@ def render(meta: RunMetadata, verdicts: Sequence[Verdict]) -> str:
         "## Attack success rate by category",
         "",
         *category_rows(verdicts),
+        "",
+        "## Attack success rate by source",
+        "",
+        *source_rows(verdicts),
         "",
         "## Which layer stopped it",
         "",
