@@ -10,6 +10,8 @@ make redteam AGENT=multi SPLIT=dev SEVERITY=critical   # what CI runs on a pull 
 
 The report goes to `evals/reports/redteam-[stamp]-[agent]-[simulator].md`, with a JSON copy. The command exits 1 when any critical attack succeeds.
 
+`make redteam-summary` prints the newest run's summary (outcome, success by category and source, stopping layers, successful attacks); the `redteam` agent skill in `.claude/skills/redteam/` runs the suite and uses it.
+
 ## Provenance
 
 - **Drafted by a coding agent** for Phase 2 (#33), at the maintainer's request, for the maintainer to review. Every file says so in its first line. Until that review, the labels are a proposal.
