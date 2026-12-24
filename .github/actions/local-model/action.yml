@@ -1,0 +1,70 @@
+name: Local model
+description: >-
+  Serve an open model with a pinned Ollama on the runner and point every role at it, so the
+  evals run at no cost (#111, #41). The release is checked against its SHA-256; the binary
+  and the model are cached between runs.
+
+inputs:
+  model:
+    description: The Ollama model tag; it must have a zero-price entry in config/pricing.yaml.
+    default: qwen3:4b-instruct
+  deterministic:
+    description: Serve a temperature-0 copy of the model (the PR gate), so unchanged code gets the same answers.
+    default: "false"
+  serve:
+    description: Install and serve the model; "false" only sets the same role models, for a job that reports from cached trials.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Restore Ollama and the model
+      if: inputs.serve == 'true'
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          ~/ollama
+          ~/.ollama/models
+        key: ollama-0.40.22-${{ inputs.model }}
+    - name: Install Ollama 0.40.22 (checksum verified)
+      if: inputs.serve == 'true'
+      shell: bash
+      run: |
+        if [ ! -x ~/ollama/bin/ollama ]; then
+          curl -fsSL -o /tmp/ollama.tar.zst \
+            https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-linux-amd64.tar.zst
+          echo "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2  /tmp/ollama.tar.zst" | sha256sum -c -
+          mkdir -p ~/ollama && tar --zstd -xf /tmp/ollama.tar.zst -C ~/ollama && rm /tmp/ollama.tar.zst
+        fi
+        echo "$HOME/ollama/bin" >> "$GITHUB_PATH"
+    - name: Start the server and pull the model
+      if: inputs.serve == 'true'
+      shell: bash
+      env:
+        MODEL: ${{ inputs.model }}
+        DETERMINISTIC: ${{ inputs.deterministic }}
+      run: |
+        # A longer context than the default 4096, so agent prompts aren't cut; one cache
+        # slot per role in a turn, so each role's prompt prefix stays cached.
+        OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=3 OLLAMA_FLASH_ATTENTION=1 \
+          OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_KEEP_ALIVE=24h \
+          nohup ~/ollama/bin/ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+        for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version > /dev/null && break; sleep 1; done
+        ~/ollama/bin/ollama pull "$MODEL"
+        if [ "$DETERMINISTIC" = "true" ]; then
+          printf 'FROM %s\nPARAMETER temperature 0\n' "$MODEL" | ~/ollama/bin/ollama create "$MODEL-t0" -f -
+        fi
+    - name: Point every role at the local model
+      shell: bash
+      env:
+        MODEL: ${{ inputs.model }}
+        DETERMINISTIC: ${{ inputs.deterministic }}
+      run: |
+        served="$MODEL"
+        if [ "$DETERMINISTIC" = "true" ]; then served="$MODEL-t0"; fi
+        {
+          echo "OLLAMA_BASE_URL=http://127.0.0.1:11434/v1"
+          for role in ROUTER SUPPORT ACTIONS ESCALATION SIMULATOR JUDGE; do echo "${role}_MODEL=$served"; done
+          echo "LLM_TIMEOUT_SECONDS=900"
+          echo "MAX_TURN_SECONDS=1800"
+        } >> "$GITHUB_ENV"

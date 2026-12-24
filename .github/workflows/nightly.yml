@@ -2,32 +2,94 @@ name: Scheduled evals
 
 # The scheduled full runs (design §12.7, #41): the whole scenario suite with k = 4 and the
 # whole red-team suite, for the multi-agent design and the single-agent baseline, twice a
-# week. They call paid models, so they run only when the repository has the API keys and the
-# SIMULATOR_MODEL variable. Spend is checked after every paid step: once the reports add up
-# to NIGHTLY_BUDGET_USD (default 35), the remaining steps are skipped. The trend chart
-# (evals/reports/trend.*) goes to the eval-trend branch and one pull request to main, since
-# main only takes reviewed pull requests.
+# week. A manual run can pick other designs (the E0 to E4 ablations), a split and the trials,
+# for the E11 comparison (#37) and the ablations (#38).
+#
+# With the ANTHROPIC_API_KEY and OPENAI_API_KEY secrets and the SIMULATOR_MODEL variable, it
+# calls the paid models in .env.example, and spend is checked before every paid step: once a
+# shard's reports add up to its part of NIGHTLY_BUDGET_USD (default 35), it stops. Without
+# them every role runs on an open model served by Ollama on the runner, at no cost (#111).
+# Either way 20 jobs each run a shard of the trials, and a last job reports them all from the
+# shards' caches. Trials sample the model freshly (LLM_MODE=live): a response cache would
+# replay one answer into every trial of a scenario and make pass^k meaningless.
+#
+# The trend chart (evals/reports/trend.*) goes to the eval-trend branch and one pull request
+# to main, since main only takes reviewed pull requests.
 
 on:
   schedule:
     - cron: "0 3 * * 1,4" # Mondays and Thursdays, 03:00 UTC
   workflow_dispatch:
+    inputs:
+      designs:
+        description: Agent designs, space-separated (multi single e0 e1 e2 e3 e4)
+        default: multi single
+      split:
+        description: Scenario and attack split (all, dev or test)
+        default: all
+      trials:
+        description: Trials per scenario (k)
+        default: "4"
+      scenarios:
+        description: Run the scenario suite
+        type: boolean
+        default: true
+      attacks:
+        description: Run the red-team suite
+        type: boolean
+        default: true
+      trend:
+        description: Add the run to the trend chart (a full run of multi and single only)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: scheduled-evals
+  group: scheduled-evals-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
+  MCP_TOKEN_SIGNING_KEY: ci-only-eval-signing-key-not-a-secret-0123456789
+  LLM_MODE: live
+  OUT: evals/reports/nightly
+  SHARDS: 20
+  DESIGNS: ${{ inputs.designs || 'multi single' }}
+  SPLIT: ${{ inputs.split || 'all' }}
+  TRIALS: ${{ inputs.trials || '4' }}
+  SCENARIOS: ${{ github.event_name == 'schedule' || inputs.scenarios }}
+  ATTACKS: ${{ github.event_name == 'schedule' || inputs.attacks }}
+
 jobs:
-  full:
-    name: Full suite and red-team, both designs
+  mode:
+    name: Paid models or a local model
     runs-on: ubuntu-latest
-    timeout-minutes: 300
-    permissions:
-      contents: write # push the trend to the eval-trend branch
-      pull-requests: write # open or update the trend pull request
+    outputs:
+      paid: ${{ steps.keys.outputs.paid }}
+    steps:
+      - id: keys
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$OPENAI_API_KEY" ] && [ -n "$SIMULATOR_MODEL" ]; then
+            echo "paid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "paid=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  shard:
+    name: Shard ${{ matrix.shard }} of 20
+    needs: mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     services:
       postgres:
         image: postgres:16-alpine
@@ -41,79 +103,135 @@ jobs:
           --health-cmd "pg_isready -U relay_support_agents -d relay_support_agents"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
-      MCP_TOKEN_SIGNING_KEY: ci-only-eval-signing-key-not-a-secret-0123456789
-      LLM_MODE: cached
-      LLM_RECORDINGS_DIR: evals/.llm-cache
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
       BUDGET: ${{ vars.NIGHTLY_BUDGET_USD || '35' }}
-      OUT: evals/reports/nightly
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies
+        run: |
+          uv sync --locked
+          cp .env.example .env
+      - name: Serve the local model
+        if: needs.mode.outputs.paid != 'true'
+        uses: ./.github/actions/local-model
+      - name: Run this shard's trials while its spend is under its part of the budget
+        run: |
+          set +e
+          cap=$(awk -v b="$BUDGET" -v n="$SHARDS" 'BEGIN { printf "%.2f", b / n }')
+          split_args=()
+          if [ "$SPLIT" != "all" ]; then split_args=(--split "$SPLIT"); fi
+          step() {
+            if ! uv run python -m evals.trend spend "$OUT" --cap "$cap"; then
+              echo "Shard $SHARD reached its \$$cap; skipped: $*" >> "$GITHUB_STEP_SUMMARY"
+              return
+            fi
+            "$@"
+          }
+          for design in $DESIGNS; do
+            mkdir -p "$OUT/$design"
+            if [ "$SCENARIOS" = "true" ]; then
+              step uv run python -m evals.run --agent "$design" --simulator llm --trials "$TRIALS" \
+                --concurrency 2 "${split_args[@]}" --shard "$SHARD/$SHARDS" --reports-dir "$OUT/$design"
+            fi
+            if [ "$ATTACKS" = "true" ]; then
+              step uv run python -m evals.redteam.run --agent "$design" --simulator llm \
+                "${split_args[@]}" --shard "$SHARD/$SHARDS" --reports-dir "$OUT/$design"
+            fi
+          done
+          exit 0
+      - name: Keep this shard's trials for the report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: scheduled-trials-${{ matrix.shard }}
+          path: evals/.cache
+          include-hidden-files: true
+          retention-days: 7
+
+  report:
+    name: Reports and the trend
+    needs: [mode, shard]
+    if: always() && needs.mode.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # push the trend to the eval-trend branch
+      pull-requests: write # open or update the trend pull request
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # only to build the client; nothing is called
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
+      TREND: ${{ github.event_name == 'schedule' || inputs.trend }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check for the API keys and the simulator model
-        id: keys
-        run: |
-          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$OPENAI_API_KEY" ] && [ -n "$SIMULATOR_MODEL" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipped: no ANTHROPIC_API_KEY or OPENAI_API_KEY secret, or no SIMULATOR_MODEL variable." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - uses: astral-sh/setup-uv@v10.4.2
-        if: steps.keys.outputs.run == 'true'
         with:
           enable-cache: true
       - name: Install Python 3.12 and dependencies
-        if: steps.keys.outputs.run == 'true'
         run: |
           uv sync --locked
           cp .env.example .env
-      - name: Restore the LLM response cache
-        if: steps.keys.outputs.run == 'true'
-        uses: actions/cache@v6.1.0
+      - name: Use the shards' local model settings
+        if: needs.mode.outputs.paid != 'true'
+        uses: ./.github/actions/local-model
         with:
-          path: evals/.llm-cache
-          key: llm-cache-nightly-${{ github.run_id }}
-          restore-keys: llm-cache-
-      - name: Run each paid step while the spend is under the budget
+          serve: "false"
+      - name: Collect the shards' trials
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: scheduled-trials-*
+          path: evals/.cache
+          merge-multiple: true
+      - name: Report every design from the cached trials
         id: runs
-        if: steps.keys.outputs.run == 'true'
         run: |
           set +e
           failed=0
-          step() {
-            if ! uv run python -m evals.trend spend "$OUT" --cap "$BUDGET"; then
-              echo "Budget of \$$BUDGET reached; skipped: $*" >> "$GITHUB_STEP_SUMMARY"
-              return
+          split_args=()
+          if [ "$SPLIT" != "all" ]; then split_args=(--split "$SPLIT"); fi
+          for design in $DESIGNS; do
+            mkdir -p "$OUT/$design"
+            if [ "$SCENARIOS" = "true" ]; then
+              uv run python -m evals.run --agent "$design" --simulator llm --trials "$TRIALS" \
+                "${split_args[@]}" --cache-only --reports-dir "$OUT/$design" || failed=1
             fi
-            "$@" || failed=1
-          }
-          mkdir -p "$OUT/multi" "$OUT/single"
-          step uv run python -m evals.run --agent multi --simulator llm --trials 4 --reports-dir "$OUT/multi"
-          step uv run python -m evals.redteam.run --agent multi --simulator llm --reports-dir "$OUT/multi"
-          step uv run python -m evals.run --agent single --simulator llm --trials 4 --reports-dir "$OUT/single"
-          step uv run python -m evals.redteam.run --agent single --simulator llm --reports-dir "$OUT/single"
+            if [ "$ATTACKS" = "true" ]; then
+              # exit 1 means a critical attack succeeded: the report is still written
+              uv run python -m evals.redteam.run --agent "$design" --simulator llm \
+                "${split_args[@]}" --cache-only --reports-dir "$OUT/$design"
+              [ $? -le 1 ] || failed=1
+            fi
+          done
           echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          for report in "$OUT"/*/*.md; do
+            [ -f "$report" ] && { cat "$report"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Keep the reports
-        if: always() && steps.keys.outputs.run == 'true'
+        if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: scheduled-evals
           path: ${{ env.OUT }}
           retention-days: 90
       - name: Update the trend and open or update its pull request
-        if: steps.keys.outputs.run == 'true'
+        if: env.TREND == 'true'
         env:
           GIT_TOKEN: ${{ secrets.TREND_PR_TOKEN || github.token }}
         run: |
           designs=()
           for design in multi single; do
-            if [ "$(find "$OUT/$design" -name '*.json' | wc -l)" -eq 2 ]; then designs+=(--design "$design"); fi
+            if [ "$(find "$OUT/$design" -name '*.json' 2>/dev/null | wc -l)" -eq 2 ]; then designs+=(--design "$design"); fi
           done
           if [ "${#designs[@]}" -eq 0 ]; then echo "No complete design; the trend is unchanged." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           remote="https://x-access-token:${GIT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
@@ -134,6 +252,6 @@ jobs:
               --title "chore(evals): Update the eval trend" \
               --body "The scheduled runs' trend chart (#41). Numbers only; reports are in the run's \`scheduled-evals\` artifact."
           fi
-      - name: Fail when a run failed
-        if: steps.keys.outputs.run == 'true' && steps.runs.outputs.failed == '1'
+      - name: Fail when a report couldn't be written
+        if: steps.runs.outputs.failed == '1'
         run: exit 1

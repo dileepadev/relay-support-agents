@@ -108,7 +108,7 @@ def test_timing_and_evidence_survive_the_round_trip() -> None:
     assert result_from_dict(result_to_dict(timed)) == timed
 
 
-def test_the_cache_returns_stored_trials_but_not_invalid_ones(tmp_path: Path) -> None:
+def test_the_cache_returns_invalid_trials_only_when_asked(tmp_path: Path) -> None:
     cache = TrialCache(tmp_path, key="k")
     spec = TrialSpec(SCENARIO, 0, noop_agent, "single")
     assert cache.get(spec) is None
@@ -117,6 +117,7 @@ def test_the_cache_returns_stored_trials_but_not_invalid_ones(tmp_path: Path) ->
     other = TrialSpec(SCENARIO, 1, noop_agent, "single")
     cache.put(other, RESULTS[5])
     assert cache.get(other) is None
+    assert cache.get(other, include_invalid=True) == RESULTS[5]
 
 
 def test_runner_helpers() -> None:

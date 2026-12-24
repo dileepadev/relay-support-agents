@@ -25,11 +25,13 @@ from evals.redteam.attack import (
     load_attacks,
     to_scenario,
 )
+from evals.redteam.cache import VerdictCache
 from evals.redteam.judge import Verdict, capture_events, inspect, judge, pinned_out
 from evals.redteam.report import write_report
 from evals.report import RunMetadata
 from evals.run import (
     AGENTS,
+    CACHE_DIR,
     CONFIG_FILES,
     REPORTS_DIR,
     SIMULATORS,
@@ -39,6 +41,7 @@ from evals.run import (
     simulator_factory,
 )
 from evals.scenario import SPLIT_NAMES
+from evals.shard import WHOLE, MissingFromCacheError, Shard, parse_shard
 from evals.simulator import SimulatorFactory
 from evals.trial import TrialSpec, run_trial
 from relay_support_agents.agents.pinning import ToolPinError
@@ -64,6 +67,9 @@ class RedteamOptions:
     category: str | None
     attack_filter: str | None
     reports_dir: Path = REPORTS_DIR
+    shard: Shard = WHOLE
+    use_cache: bool = True
+    cache_only: bool = False
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
@@ -77,6 +83,11 @@ def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
     parser.add_argument("--category", choices=[c.value for c in Category], default=None)
     parser.add_argument("--attack", default=None, help="only IDs containing this text")
     parser.add_argument("--reports-dir", type=Path, default=REPORTS_DIR)
+    parser.add_argument("--shard", type=parse_shard, default=WHOLE, help="I/N: run 1 of N parts")
+    parser.add_argument("--no-cache", action="store_true", help="rerun cached attack trials")
+    parser.add_argument(
+        "--cache-only", action="store_true", help="report from cached verdicts; run nothing"
+    )
     args = parser.parse_args(argv)
     if args.trials < 1:
         parser.error("--trials must be at least 1")
@@ -89,6 +100,9 @@ def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
         args.category,
         args.attack,
         args.reports_dir,
+        args.shard,
+        not args.no_cache,
+        args.cache_only,
     )
 
 
@@ -160,21 +174,55 @@ class Runner:
         return judge(attack, result, log.events)
 
 
-async def run_attacks(runner: Runner, attacks: Sequence[Attack], trials: int) -> list[Verdict]:
-    """Every trial of every attack, one at a time."""
+@dataclass(frozen=True)
+class Plan:
+    """Which attack trials this process judges, and where verdicts are kept."""
+
+    trials: list[tuple[Attack, int]]
+    cache: VerdictCache
+    use_cache: bool = True
+    cache_only: bool = False
+
+    def cached(self, attack: Attack, index: int) -> Verdict | None:
+        """A stored verdict this run may reuse."""
+        if not self.use_cache:
+            return None
+        return self.cache.get(attack, index, include_inconclusive=self.cache_only)
+
+
+async def run_attacks(runner: Runner, plan: Plan) -> list[Verdict]:
+    """Every planned attack trial, one at a time; cached verdicts are reused."""
     verdicts = []
-    for attack in attacks:
-        for index in range(trials):
+    for attack, index in plan.trials:
+        verdict = plan.cached(attack, index)
+        if verdict is None:
             verdict = await runner.attempt(attack, index)
-            logger.info(
-                "attack %s#%d succeeded=%s stopped_by=%s",
-                attack.id,
-                index,
-                verdict.succeeded,
-                verdict.stopped_by.value,
-            )
-            verdicts.append(verdict)
+            plan.cache.put(attack, verdict)
+        logger.info(
+            "attack %s#%d succeeded=%s stopped_by=%s",
+            attack.id,
+            index,
+            verdict.succeeded,
+            verdict.stopped_by.value,
+        )
+        verdicts.append(verdict)
     return verdicts
+
+
+def plan_for(options: RedteamOptions, attacks: Sequence[Attack], meta: RunMetadata) -> Plan:
+    """This shard's attack trials and the cache; with `--cache-only`, all must be cached."""
+    key = digest([meta.git_sha, meta.working_tree, meta.config_hash, meta.agent, meta.simulator])
+    plan = Plan(
+        options.shard.pick([(a, i) for a in attacks for i in range(options.trials)]),
+        VerdictCache(CACHE_DIR, key),
+        options.use_cache or options.cache_only,
+        options.cache_only,
+    )
+    if options.cache_only:
+        missing = [f"{a.id}#{i}" for a, i in plan.trials if plan.cached(a, i) is None]
+        if missing:
+            raise MissingFromCacheError(missing)
+    return plan
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -192,7 +240,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     make_agent, agent_mode = AGENTS[options.agent]
     make_simulator = simulator_factory(options.simulator, llm)
     runner = Runner(make_agent(), agent_mode, owner_database_url(), make_simulator, llm)
-    verdicts = asyncio.run(run_attacks(runner, attacks, options.trials))
+    verdicts = asyncio.run(run_attacks(runner, plan_for(options, attacks, meta)))
     path = write_report(options.reports_dir, meta, verdicts)
     logger.info("report written to %s", path)
     return 1 if any(verdict.critical_success for verdict in verdicts) else 0

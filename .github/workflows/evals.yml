@@ -1,9 +1,14 @@
 name: Evals
 
 # The eval gate (design §12.7): 20 dev smoke scenarios (k = 1) and the dev critical attacks,
-# checked against evals/thresholds.yaml. It calls paid models, so it runs only when the
-# repository has the API keys and the simulator model set; otherwise it posts "skipped".
-# LLM responses are cached by request, so unchanged inputs cost nothing on a re-run.
+# checked against evals/thresholds.yaml.
+#
+# With the ANTHROPIC_API_KEY and OPENAI_API_KEY secrets and the SIMULATOR_MODEL variable, it
+# calls the paid models in .env.example. Without them it runs every role on an open model
+# served by Ollama on the runner, at no cost (#111), at temperature 0 so that unchanged code
+# gets the same answers. On a CPU that is slow, so eight jobs each run a shard of the trials
+# and a last job reports them all from the shards' caches (#41). LLM responses are cached by
+# request, so unchanged inputs aren't called again on a re-run.
 
 on:
   pull_request:
@@ -16,6 +21,7 @@ on:
       - "config/**"
       - "evals/**"
       - ".github/workflows/evals.yml"
+      - ".github/actions/local-model/**"
   push:
     branches: [main]
     paths:
@@ -27,6 +33,7 @@ on:
       - "config/**"
       - "evals/**"
       - ".github/workflows/evals.yml"
+      - ".github/actions/local-model/**"
   workflow_dispatch:
 
 permissions:
@@ -36,15 +43,42 @@ concurrency:
   group: evals-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
+  MCP_TOKEN_SIGNING_KEY: ci-only-eval-signing-key-not-a-secret-0123456789
+  LLM_MODE: cached
+  LLM_RECORDINGS_DIR: evals/.llm-cache
+  SMOKE_DIR: evals/reports/smoke
+  SHARDS: 8
+
 jobs:
-  gate:
-    name: Eval gate (smoke scenarios and critical attacks)
+  mode:
+    name: Paid models or a local model
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read # download main's latest smoke results as the baseline
-      pull-requests: write # the sticky comment
+    outputs:
+      paid: ${{ steps.keys.outputs.paid }}
+    steps:
+      - id: keys
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$OPENAI_API_KEY" ] && [ -n "$SIMULATOR_MODEL" ]; then
+            echo "paid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "paid=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  shard:
+    name: Gate runs, shard ${{ matrix.shard }} of 8
+    needs: mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     services:
       postgres:
         image: postgres:16-alpine
@@ -58,51 +92,84 @@ jobs:
           --health-cmd "pg_isready -U relay_support_agents -d relay_support_agents"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
-      MCP_TOKEN_SIGNING_KEY: ci-only-eval-signing-key-not-a-secret-0123456789
-      LLM_MODE: cached
-      LLM_RECORDINGS_DIR: evals/.llm-cache
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
-      SMOKE_DIR: evals/reports/smoke
-      GH_TOKEN: ${{ github.token }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check for the API keys and the simulator model
-        id: keys
-        run: |
-          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$OPENAI_API_KEY" ] && [ -n "$SIMULATOR_MODEL" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            mkdir -p "$SMOKE_DIR"
-            printf '%s\n' "<!-- relay-eval-gate -->" "## Eval gate: skipped" "" \
-              "The repository has no ANTHROPIC_API_KEY or OPENAI_API_KEY secret, or no SIMULATOR_MODEL variable, so no paid eval ran." \
-              > "$SMOKE_DIR/comment.md"
-          fi
       - uses: astral-sh/setup-uv@v10.4.2
-        if: steps.keys.outputs.run == 'true'
         with:
           enable-cache: true
       - name: Install Python 3.12 and dependencies
-        if: steps.keys.outputs.run == 'true'
         run: |
           uv sync --locked
           cp .env.example .env
-      - name: Restore the LLM response cache
-        if: steps.keys.outputs.run == 'true'
+      - name: Serve the local model
+        if: needs.mode.outputs.paid != 'true'
+        uses: ./.github/actions/local-model
+        with:
+          deterministic: "true"
+      - name: Restore this shard's LLM response cache
         uses: actions/cache@v6.1.0
         with:
           path: evals/.llm-cache
-          key: llm-cache-${{ github.run_id }}
-          restore-keys: llm-cache-
+          key: llm-cache-gate-${{ needs.mode.outputs.paid }}-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: llm-cache-gate-${{ needs.mode.outputs.paid }}-${{ matrix.shard }}-
+      - name: Run this shard's smoke scenarios and critical attacks
+        run: make eval-smoke-runs SHARD="${{ matrix.shard }}/$SHARDS"
+      - name: Keep this shard's trials for the gate
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gate-trials-${{ matrix.shard }}
+          path: evals/.cache
+          include-hidden-files: true
+          retention-days: 3
+
+  gate:
+    name: Eval gate (smoke scenarios and critical attacks)
+    needs: [mode, shard]
+    if: always() && needs.mode.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # download main's latest smoke results as the baseline
+      pull-requests: write # the sticky comment
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # only to build the client; nothing is called
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      PAID: ${{ needs.mode.outputs.paid }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies
+        run: |
+          uv sync --locked
+          cp .env.example .env
+      - name: Use the shards' local model settings
+        if: needs.mode.outputs.paid != 'true'
+        uses: ./.github/actions/local-model
+        with:
+          deterministic: "true"
+          serve: "false"
+      - name: Collect the shards' trials
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: gate-trials-*
+          path: evals/.cache
+          merge-multiple: true
       - name: Download main's latest smoke results (the baseline)
-        if: steps.keys.outputs.run == 'true' && github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         continue-on-error: true
         run: |
           run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml --branch main \
@@ -110,14 +177,23 @@ jobs:
           if [ -n "$run_id" ]; then
             gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name eval-smoke --dir baseline
           fi
-      - name: Run the smoke scenarios and the critical attacks, then the gate
+      - name: Report every shard's trials and apply the gate
         id: gate
-        if: steps.keys.outputs.run == 'true'
         run: |
           baseline=$(find baseline -maxdepth 1 -name '*.json' ! -name 'redteam-*' 2>/dev/null | head -n 1)
           set +e
-          make eval-smoke SMOKE_DIR="$SMOKE_DIR" BASELINE="$baseline"
+          make eval-smoke CACHE_ONLY=1 SMOKE_DIR="$SMOKE_DIR" BASELINE="$baseline"
           echo "status=$?" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$SMOKE_DIR/comment.md" ]; then
+            mkdir -p "$SMOKE_DIR"
+            printf '%s\n' "<!-- relay-eval-gate -->" "## Eval gate: no result" "" \
+              "A shard didn't finish, so the gate couldn't report every trial. See the workflow run." \
+              > "$SMOKE_DIR/comment.md"
+          fi
+          if [ "$PAID" != "true" ]; then
+            printf '\n%s\n' "Models: every role ran on \`$SUPPORT_MODEL\`, served locally by Ollama at no cost (#111). The numbers describe that model, not Claude." \
+              >> "$SMOKE_DIR/comment.md"
+          fi
       - name: Show the result in the job summary
         if: always()
         run: |
@@ -134,12 +210,12 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@"$SMOKE_DIR/comment.md" > /dev/null
           fi
       - name: Keep the reports (main's run is the next PR's baseline)
-        if: always() && steps.keys.outputs.run == 'true'
+        if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: eval-smoke
           path: ${{ env.SMOKE_DIR }}
           retention-days: 30
       - name: Fail when the gate failed
-        if: steps.keys.outputs.run == 'true' && steps.gate.outputs.status != '0'
+        if: steps.gate.outputs.status != '0'
         run: exit 1
