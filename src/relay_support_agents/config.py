@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     mcp_allowed_origins: tuple[str, ...] = ()
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    ollama_base_url: str = "http://localhost:11434/v1"
 
     agent_mode: AgentMode
     router_model: ModelId

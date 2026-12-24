@@ -147,6 +147,26 @@ def test_structured_output_is_parsed() -> None:
     assert response.output == {"order_id": "HP-48213"}
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('```json\n{"order_id": "HP-48213"}\n```', {"order_id": "HP-48213"}),
+        ("The order is on its way.", None),
+        ('["HP-48213"]', None),
+    ],
+)
+def test_fenced_output_is_read_and_non_objects_are_no_answer(
+    text: str, expected: JsonObject | None
+) -> None:
+    content = [{"type": "text", "text": text}]
+    transport = ScriptedTransport([anthropic_message(stop_reason="end_turn", content=content)])
+    request = REQUEST.model_copy(update={"output_schema": dict(GET_ORDER.input_schema)})
+
+    response = client_with(transport).complete(Role.SUPPORT, request)
+
+    assert response.output == expected
+
+
 def test_an_unconfigured_role_is_refused() -> None:
     with pytest.raises(ValueError, match="no model"):
         client_with(ScriptedTransport([])).complete(Role.JUDGE, REQUEST)

@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from relay_support_agents.llm.types import Provider, Usage
 
@@ -29,6 +29,17 @@ class TokenPrices(BaseModel):
     cache_read: UsdPerMillion = Field(ge=0)
 
 
+def token_prices(prices: TokenPrices) -> tuple[Decimal, ...]:
+    """Every price of a tier."""
+    return (
+        prices.input,
+        prices.output,
+        prices.cache_write_5m,
+        prices.cache_write_1h,
+        prices.cache_read,
+    )
+
+
 class LongContextPrices(TokenPrices):
     """Prices that apply when the whole prompt is longer than `above_input_tokens`."""
 
@@ -40,6 +51,15 @@ class ModelPrice(TokenPrices):
 
     provider: Provider
     long_context: LongContextPrices | None = None
+
+    @model_validator(mode="after")
+    def local_models_are_free(self) -> "ModelPrice":
+        """A local model runs on the maintainer's machine; a price for it is a mistake."""
+        if self.provider is Provider.OLLAMA:
+            tiers: list[TokenPrices] = [self, *([self.long_context] if self.long_context else [])]
+            if any(price != 0 for tier in tiers for price in token_prices(tier)):
+                raise ValueError("a local (ollama) model must have every price at 0")
+        return self
 
     def prices_for(self, usage: Usage) -> TokenPrices:
         """The prices that apply to this usage (long-context prices for long prompts)."""

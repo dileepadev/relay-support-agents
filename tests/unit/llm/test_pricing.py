@@ -4,8 +4,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from relay_support_agents.llm.pricing import UnknownModelError, load_price_table
+from relay_support_agents.llm.pricing import ModelPrice, UnknownModelError, load_price_table
 from relay_support_agents.llm.types import Provider, Usage
 
 ROOT = Path(__file__).parents[3]
@@ -61,3 +62,22 @@ def test_cache_tokens_count_toward_the_long_context_threshold() -> None:
 def test_a_model_without_a_price_is_refused() -> None:
     with pytest.raises(UnknownModelError):
         PRICES.cost("not-a-priced-model", Usage(input_tokens=1, output_tokens=1))
+
+
+def test_local_models_in_the_table_are_free() -> None:
+    local = [m for m, price in PRICES.models.items() if price.provider is Provider.OLLAMA]
+    usage = Usage(input_tokens=10_000, output_tokens=2_000, cache_read_tokens=5_000)
+
+    assert local
+    for model in local:
+        assert PRICES.cost(model, usage) == 0
+
+
+@pytest.mark.parametrize("field", ["input", "output", "cache_read"])
+def test_a_local_model_with_a_price_is_refused(field: str) -> None:
+    prices = {"input": "0", "output": "0", "cache_write_5m": "0", "cache_write_1h": "0"}
+    prices["cache_read"] = "0"
+    prices[field] = "0.01"
+
+    with pytest.raises(ValidationError, match="local"):
+        ModelPrice.model_validate({"provider": "ollama", **prices})

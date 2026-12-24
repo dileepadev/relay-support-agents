@@ -59,7 +59,13 @@ def test_structured_output_uses_a_json_schema_format() -> None:
         {"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"]},
         {
             "type": "object",
-            "properties": {"a": {"type": "string"}, "b": {"type": "string"}},
+            "properties": {"a": {"type": "string"}},
+            "required": ["a", "b"],
+            "additionalProperties": False,
+        },
+        {
+            "type": "object",
+            "properties": {"a": {"type": "object", "properties": {}}},
             "required": ["a"],
             "additionalProperties": False,
         },
@@ -72,6 +78,20 @@ def test_non_strict_schemas_are_refused(schema: dict[str, Any]) -> None:
         ADAPTER.build_params("m", REQUEST.model_copy(update={"tools": (tool,)}))
     with pytest.raises(NonStrictSchemaError):
         ADAPTER.build_params("m", REQUEST.model_copy(update={"output_schema": schema}))
+
+
+def test_optional_properties_are_allowed() -> None:
+    schema = {
+        "type": "object",
+        "properties": {"a": {"type": "string"}, "b": {"type": "string"}},
+        "required": ["a"],
+        "additionalProperties": False,
+    }
+    tool = ToolSpec(name="optional_tool", description="Use when testing.", input_schema=schema)
+
+    params = ADAPTER.build_params("m", REQUEST.model_copy(update={"tools": (tool,)}))
+
+    assert params["tools"][0]["strict"] is True
 
 
 def test_tool_results_share_one_turn_and_assistant_blocks_go_back_unchanged() -> None:

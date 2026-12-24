@@ -154,11 +154,23 @@ def may_fall_back(error: LlmRefusalError | LlmProviderError) -> bool:
 
 
 def read_output(request: LlmRequest, parsed: ParsedResponse) -> JsonObject | None:
-    """The structured output, when the request asked for one and the model finished."""
+    """The structured output, when the request asked for one and the model finished.
+
+    Claude's structured output is always valid JSON. A local model told the schema in its
+    prompt (#111) may wrap it in a code fence or break it: a fence is removed, and anything
+    that still isn't a JSON object is no answer, which the caller handles as such.
+    """
     if request.output_schema is None or parsed.stop_reason is not StopReason.END_TURN:
         return None
-    output: JsonObject = json.loads(parsed.text)
-    return output
+    text = parsed.text.strip()
+    if text.startswith("```"):
+        text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    try:
+        output = json.loads(text)
+    except json.JSONDecodeError:
+        logger.warning("llm output is not JSON", extra={"role": parsed.model})
+        return None
+    return output if isinstance(output, dict) else None
 
 
 def log_call(response: LlmResponse, raw_stop_reason: str) -> None:

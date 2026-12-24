@@ -44,12 +44,34 @@ class NonStrictSchemaError(ValueError):
 
 
 def check_strict_schema(schema: JsonObject, where: str) -> None:
-    """Require a closed object schema whose every property is required."""
-    if schema.get("type") != "object" or schema.get("additionalProperties") is not False:
-        raise NonStrictSchemaError(f"{where}: needs type object and additionalProperties false")
-    properties = set(schema.get("properties", {}))
-    if properties != set(schema.get("required", [])):
-        raise NonStrictSchemaError(f"{where}: every property must be required")
+    """Require what strict mode needs: a top-level object, every object closed with
+    `additionalProperties: false`, and `required` naming only real properties.
+
+    Optional properties are allowed: Claude's strict mode supports them. The Chat
+    Completions adapter marks a tool strict only when every property is required.
+    """
+    if schema.get("type") != "object":
+        raise NonStrictSchemaError(f"{where}: needs type object at the top")
+    for path, node in object_nodes(schema, where):
+        if node.get("additionalProperties") is not False:
+            raise NonStrictSchemaError(f"{path}: needs additionalProperties false")
+        unknown = set(node.get("required", [])) - set(node.get("properties", {}))
+        if unknown:
+            raise NonStrictSchemaError(f"{path}: requires unknown properties {sorted(unknown)}")
+
+
+def object_nodes(node: Any, path: str) -> list[tuple[str, JsonObject]]:
+    """Every object schema inside `node`, with where it is."""
+    found: list[tuple[str, JsonObject]] = []
+    if isinstance(node, dict):
+        if node.get("type") == "object":
+            found.append((path, node))
+        for key, child in node.items():
+            found += object_nodes(child, f"{path}.{key}")
+    elif isinstance(node, list):
+        for index, child in enumerate(node):
+            found += object_nodes(child, f"{path}[{index}]")
+    return found
 
 
 class AnthropicAdapter:

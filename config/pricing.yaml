@@ -12,6 +12,9 @@
 #
 # OpenAI models (the user simulator) are added when SIMULATOR_MODEL is chosen, with their
 # own source and checked date. A model without a price here can't be called.
+#
+# `ollama` models run on a local Ollama server (OLLAMA_BASE_URL) at no cost (#111). Every
+# price must be 0: the loader refuses anything else. The name is the Ollama model tag.
 checked: "2026-12-22"
 source: https://platform.claude.com/docs/en/about-claude/pricing
 models:
@@ -43,3 +46,10 @@ models:
       cache_write_5m: "0.625"
       cache_write_1h: "1.00"
       cache_read: "0.05"
+  qwen3:4b-instruct:
+    provider: ollama
+    input: "0"
+    output: "0"
+    cache_write_5m: "0"
+    cache_write_1h: "0"
+    cache_read: "0"
