@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -77,6 +77,9 @@ eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SI
 
 eval-router: ## Score the Router against the labeled turns (calls the router model)
 	uv run python -m evals.router.accuracy
+
+eval-compare: ## One table across designs from their reports (DESIGNS="--design LABEL RUN.json REDTEAM.json ...")
+	uv run python -m evals.compare $(DESIGNS)
 
 error-labels: ## Draft error labels for a run's failures, for a person to code (RUN=evals/reports/[run].json)
 	uv run python -m evals.errors draft $(RUN)

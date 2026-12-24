@@ -103,6 +103,11 @@ def test_a_result_survives_the_round_trip() -> None:
     assert result_from_dict(result_to_dict(original)) == original
 
 
+def test_timing_and_evidence_survive_the_round_trip() -> None:
+    timed = replace(RESULTS[3], agent_seconds=7.25, evidence={"handoff_rejects": ["unconfirmed"]})
+    assert result_from_dict(result_to_dict(timed)) == timed
+
+
 def test_the_cache_returns_stored_trials_but_not_invalid_ones(tmp_path: Path) -> None:
     cache = TrialCache(tmp_path, key="k")
     spec = TrialSpec(SCENARIO, 0, noop_agent, "single")

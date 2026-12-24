@@ -1,5 +1,6 @@
 """One trial: seed a fresh database, let the simulator and the agent talk, then grade."""
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -65,6 +66,7 @@ class TrialResult:
     invalid: str | None = None
     agent_usage: TurnUsage = field(default_factory=dict)  # summed over the trial's turns
     evidence: dict[str, Any] = field(default_factory=dict)  # from `TrialSpec.inspect`
+    agent_seconds: float = 0.0  # time spent waiting for the agent's replies
 
 
 @dataclass
@@ -79,6 +81,7 @@ class Conversation:
     usage: TurnUsage = field(default_factory=dict)
     unexpected_approvals: list[str] = field(default_factory=list)
     hit_turn_limit: bool = False
+    agent_seconds: float = 0.0
 
     def add_reply(self, reply: AgentReply) -> None:
         """Keep the reply in the transcript and its cost."""
@@ -129,6 +132,7 @@ async def run_trial(
         invalid=invalid,
         agent_usage=talk.usage,
         evidence=evidence,
+        agent_seconds=round(talk.agent_seconds, 3),
     )
 
 
@@ -151,7 +155,9 @@ async def converse(
             return None
         talk.transcript.append(("customer", message.text))
         talk.trajectory.turn = turn
+        started = time.monotonic()
         reply = await session.respond(message.text)
+        talk.agent_seconds += time.monotonic() - started
         talk.add_reply(reply)
         talk.turns.append(TurnFacts(reply.agents, reply.asks_confirmation))
         agent_text = await play_specialist(session, talk, database, context) or reply.text
@@ -170,7 +176,9 @@ async def play_specialist(
             talk.unexpected_approvals.append(approval_id)
             continue
         outcome = decide(database, approval_id, decision)
+        started = time.monotonic()
         reply = await session.resume(outcome)
+        talk.agent_seconds += time.monotonic() - started
         talk.add_reply(reply)
         text = reply.text
     return text

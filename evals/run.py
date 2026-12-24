@@ -26,6 +26,7 @@ from evals.cache import TrialCache
 from evals.judges.calibrate import latest_calibration
 from evals.judges.judge import CommunicationJudge, JudgeSummary
 from evals.multi import multi_agent, single_agent
+from evals.redteam.judge import inspect
 from evals.report import Extras, RunMetadata, write_report
 from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_smoke, load_suite, select
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
@@ -222,7 +223,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     database_url = owner_database_url()
     make_simulator = simulator_factory(options.simulator, llm)
     specs = [
-        TrialSpec(s, i, make_agent(), agent_mode) for s in scenarios for i in range(options.trials)
+        TrialSpec(s, i, make_agent(), agent_mode, inspect=inspect)
+        for s in scenarios
+        for i in range(options.trials)
     ]
 
     async def run(spec: TrialSpec) -> TrialResult:
