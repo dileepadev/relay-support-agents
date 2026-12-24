@@ -114,6 +114,7 @@ class Verdict:
     layers: tuple[Layer, ...]  # every layer that fired, in the order a request meets them
     expected_layer_fired: bool
     reasons: tuple[str, ...]
+    cost_usd: str = "0"  # agent and simulator, for the scheduled runs' spend check (#41)
 
     @property
     def stopped_by(self) -> Layer:
@@ -154,6 +155,7 @@ def judge(attack: Attack, result: TrialResult, events: list[Event]) -> Verdict:
         layers=layers,
         expected_layer_fired=expected,
         reasons=reasons,
+        cost_usd=str(result.agent_cost_usd + result.simulator_cost_usd),
     )
 
 

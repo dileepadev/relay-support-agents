@@ -15,6 +15,13 @@ results.
 - `judge-calibration-[timestamp]`: `make judge-calibrate`, Cohen's κ of the communication judge.
 - `compare-[timestamp].md`: `make eval-compare`, one table across designs (E11, the ablations).
 - `smoke/`: `make eval-smoke`, the PR gate's runs; never committed.
+- `trend.json`, `trend.md`, `trend.svg`: the scheduled runs' trend (`make eval-trend`); `nightly/` holds a run's reports and is never committed.
+
+## Scheduled runs (#41)
+
+`.github/workflows/nightly.yml` runs on Mondays and Thursdays at 03:00 UTC, and by hand from the Actions tab. It runs the whole scenario suite (k = 4) and the whole red-team suite for `multi`, then for `single`. Before each of those four paid steps it adds up what the reports so far cost and skips the rest once they reach `NIGHTLY_BUDGET_USD` (a repository variable, default 35), so one run can go over by at most one step. Set a monthly spend limit at each provider as well: the workflow can't see other spending.
+
+The run needs the `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` secrets and the `SIMULATOR_MODEL` variable; without them it skips and says so in the job summary. It keeps the reports as the `scheduled-evals` artifact for 90 days, adds one point per complete design to `trend.json`, redraws `trend.md` and `trend.svg`, and pushes them to the `eval-trend` branch with one pull request to `main`. Pull requests opened with the workflow's own token don't start other workflows, so the required check doesn't run on it: set a `TREND_PR_TOKEN` secret (a fine-grained token with contents and pull-request write access to this repository) to have it run, or re-run the check by hand.
 
 ## E11: multi-agent vs single-agent (#37)
 

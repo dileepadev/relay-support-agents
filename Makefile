@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare redteam-generate redteam-import verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-generate redteam-import verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -80,6 +80,10 @@ eval-router: ## Score the Router against the labeled turns (calls the router mod
 
 eval-compare: ## One table across designs from their reports (DESIGNS="--design LABEL RUN.json REDTEAM.json ...")
 	uv run python -m evals.compare $(DESIGNS)
+
+eval-trend: ## Add a scheduled run's designs to the trend and redraw it (DIR=evals/reports/nightly)
+	uv run python -m evals.trend append $(or $(DIR),evals/reports/nightly) --design multi --design single
+	uv run python -m evals.trend chart
 
 error-labels: ## Draft error labels for a run's failures, for a person to code (RUN=evals/reports/[run].json)
 	uv run python -m evals.errors draft $(RUN)
