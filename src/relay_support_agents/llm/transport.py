@@ -126,3 +126,22 @@ class ReplayTransport:
             raise RecordingNotFoundError(f"{path} records a different request")
         response: JsonObject = record["response"]
         return response
+
+
+@dataclass(frozen=True)
+class CachingTransport:
+    """Replays a recorded response; calls `inner` and records only when there is none.
+
+    The cache key is the whole request, so any change in prompts, tools, history or model
+    makes a fresh call. Used by the CI eval gate to skip calls for unchanged inputs.
+    """
+
+    inner: Transport
+    provider: Provider
+    directory: Path
+
+    def __call__(self, params: JsonObject) -> JsonObject:
+        try:
+            return ReplayTransport(self.provider, self.directory)(params)
+        except RecordingNotFoundError:
+            return RecordingTransport(self.inner, self.provider, self.directory)(params)

@@ -27,7 +27,7 @@ from evals.judges.calibrate import latest_calibration
 from evals.judges.judge import CommunicationJudge, JudgeSummary
 from evals.multi import multi_agent, single_agent
 from evals.report import Extras, RunMetadata, write_report
-from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_suite, select
+from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_smoke, load_suite, select
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
 from evals.trial import TrialResult, TrialSpec, run_trial
 from relay_support_agents.config import Settings
@@ -64,6 +64,8 @@ class RunOptions:
     use_cache: bool
     split: str | None = None
     judge: bool = False
+    smoke: bool = False
+    reports_dir: Path = REPORTS_DIR
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
@@ -77,6 +79,8 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
     parser.add_argument("--no-cache", action="store_true", help="rerun cached trials")
     parser.add_argument("--split", choices=SPLIT_NAMES, default=None, help="dev or test only")
     parser.add_argument("--judge", action="store_true", help="score replies with the judge model")
+    parser.add_argument("--smoke", action="store_true", help="only the PR smoke scenarios")
+    parser.add_argument("--reports-dir", type=Path, default=REPORTS_DIR)
     args = parser.parse_args(argv)
     if args.trials < 1 or args.concurrency < 1:
         parser.error("--trials and --concurrency must be at least 1")
@@ -89,6 +93,8 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
         not args.no_cache,
         args.split,
         args.judge,
+        args.smoke,
+        args.reports_dir,
     )
 
 
@@ -147,7 +153,7 @@ def metadata(
         simulator=options.simulator,
         models=models,
         trials=options.trials,
-        split=options.split or "all",
+        split="dev, smoke" if options.smoke else options.split or "all",
     )
 
 
@@ -193,10 +199,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_logging()
     logging.getLogger("mcp").setLevel(logging.WARNING)  # one server per trial is noisy
     options = parse_args(argv)
+    smoke = load_smoke() if options.smoke else None
     scenarios = [
         s
         for s in select(load_suite(SCENARIOS_DIR), options.split)
-        if not options.scenario_filter or options.scenario_filter in s.id
+        if (not options.scenario_filter or options.scenario_filter in s.id)
+        and (smoke is None or s.id in smoke)
     ]
     if not scenarios:
         raise SystemExit("no scenarios match")
@@ -227,7 +235,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     results = asyncio.run(run_all(specs, run, options.concurrency))
     judge = judge_summary(results, llm if options.judge else None)
-    path = write_report(REPORTS_DIR, meta, results, Extras(judge=judge))
+    path = write_report(options.reports_dir, meta, results, Extras(judge=judge))
     logger.info("report written to %s", path)
     return 0
 

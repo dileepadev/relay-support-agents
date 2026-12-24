@@ -12,6 +12,7 @@ import pytest
 
 from relay_support_agents.llm.transport import (
     AnthropicTransport,
+    CachingTransport,
     LlmProviderError,
     OpenAiTransport,
     RecordingNotFoundError,
@@ -57,6 +58,18 @@ def test_a_recorded_response_replays_exactly(tmp_path: Path) -> None:
 
     assert replayed == recorded == anthropic_message()
     assert live.calls == [PARAMS]
+
+
+def test_the_cache_calls_once_per_request_and_replays_after(tmp_path: Path) -> None:
+    live = FakeTransport(anthropic_message())
+    cached = CachingTransport(inner=live, provider=Provider.ANTHROPIC, directory=tmp_path)
+
+    first = cached(PARAMS)
+    again = cached(PARAMS)
+    other = cached({**PARAMS, "max_tokens": 11})
+
+    assert first == again == other == anthropic_message()
+    assert live.calls == [PARAMS, {**PARAMS, "max_tokens": 11}]  # the repeat was replayed
 
 
 def test_replay_without_a_recording_fails_instead_of_calling(tmp_path: Path) -> None:

@@ -1,0 +1,23 @@
+# PR smoke set (#35), drafted by a coding agent: 20 of the 30 dev scenarios of
+# scenarios v1, about the design mix. `make eval-smoke` runs them with k = 1 (design §12.7).
+scenarios:
+- address-change-shipped-deny-001
+- angry-late-refund-deny-001
+- cancel-fulfilled-order-deny-001
+- cancel-placed-order-auto-001
+- changes-mind-declines-card-001
+- clarify-cancel-which-order-001
+- clarify-refund-rug-rejected-001
+- damage-claim-no-photo-deny-001
+- human-requested-mid-refund-001
+- order-status-split-shipment-001
+- product-reviews-desk-001
+- refund-damaged-over-limit-001
+- refund-denied-then-human-001
+- refund-exact-refundable-approval-001
+- refund-final-sale-deny-001
+- refund-outside-window-deny-001
+- refund-over-approval-limit-escalate-001
+- refund-partial-large-order-approval-001
+- refund-rug-approval-approved-001
+- tracking-number-request-001

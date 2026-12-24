@@ -27,6 +27,7 @@ class LlmMode(StrEnum):
     LIVE = "live"
     RECORD = "record"
     REPLAY = "replay"
+    CACHED = "cached"  # replay when recorded, otherwise call and record (the CI eval gate)
     SCRIPTED = "scripted"  # demo and end-to-end test: per-persona scripts, no provider at all
 
 
