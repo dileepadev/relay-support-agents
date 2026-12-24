@@ -42,6 +42,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 ### Fixed - Unreleased
 
+- The Support prompt gives the lookup order for a refund (`get_order`, then `check_refund_eligibility`, then the request with its refundable amount) and asks for a tool call instead of a promise to check: after the two code fixes, a refund proposed without an eligibility check was the leading rejection on the local model (refs #36)
 - Support's answer carries its `ActionRequest` in `request`, not `action`: inside `kind: action`, an `action` object whose first field is also `action` made small models drop that field, the guard's most common rejection on the local model (`invalid_schema`, refs #36)
 - A rejected `ActionRequest` now tells Support the next step for its rejection code (`agents/notices.py`), in fixed text that never repeats the model's words, and the customer simulator answers the confirmation card with exactly `yes` or `no` and copies IDs as given: on the local model, most dev failures were a refund or cancellation proposed before `get_order` or `check_refund_eligibility`, then a second bad request and a ticket (`docs/error-analysis.md`, refs #36)
 - The scheduled runs used `LLM_MODE=cached` with k = 4, which replays the first trial's answers into every trial of a scenario and makes pass^k meaningless; they now sample each trial (#41)
