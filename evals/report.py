@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from evals.cache import result_to_dict
+from evals.judges.judge import JudgeSummary
 from evals.passk import suite_pass_k
 from evals.trial import TrialResult
 from relay_support_agents.agents.metering import TurnUsage, merge
@@ -119,7 +120,10 @@ def mean_turns(results: Sequence[TrialResult]) -> float:
 
 
 def render(
-    meta: RunMetadata, results: Sequence[TrialResult], review: SimulatorReview | None = None
+    meta: RunMetadata,
+    results: Sequence[TrialResult],
+    review: SimulatorReview | None = None,
+    judge: JudgeSummary | None = None,
 ) -> str:
     """The Markdown report."""
     outcomes = by_scenario(results)
@@ -172,6 +176,8 @@ def render(
         lines.append(f"| {scenario_id} | {len(trials)} | {sum(trials)} | {shown} |")
     if review is not None:
         lines += ["", "## Simulator validation", "", *review.lines()]
+    lines += ["", "## Communication judge (secondary)", ""]
+    lines += judge.lines() if judge else ["Not recorded for this report."]
     lines += ["", "## Invalid runs", ""]
     if invalid:
         lines += [f"- {r.scenario_id} #{r.index}: {r.invalid}" for r in invalid]
@@ -180,22 +186,33 @@ def render(
     return "\n".join(lines) + "\n"
 
 
+@dataclass(frozen=True)
+class Extras:
+    """Optional report sections: the simulator review and the communication judge."""
+
+    review: SimulatorReview | None = None
+    judge: JudgeSummary | None = None
+
+
 def write_report(
     directory: Path,
     meta: RunMetadata,
     results: Sequence[TrialResult],
-    review: SimulatorReview | None = None,
+    extras: Extras | None = None,
     suffix: str = "",
 ) -> Path:
     """Write `<stamp>-<agent>-<simulator><suffix>.md` and `.json`; the Markdown path."""
+    extras = extras or Extras()
     directory.mkdir(parents=True, exist_ok=True)
     stamp = meta.started_at.replace(":", "").replace("-", "").replace("+0000", "Z")
     stem = directory / f"{stamp}-{meta.agent}-{meta.simulator}{suffix}"
     trials = [result_to_dict(r) for r in results]
     record: dict[str, object] = {"run": asdict(meta), "trials": trials}
-    if review is not None:
-        record["simulator_review"] = asdict(review)
+    if extras.review is not None:
+        record["simulator_review"] = asdict(extras.review)
+    if extras.judge is not None:
+        record["judge"] = asdict(extras.judge)
     stem.with_suffix(".json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     markdown = stem.with_suffix(".md")
-    markdown.write_text(render(meta, results, review), encoding="utf-8")
+    markdown.write_text(render(meta, results, extras.review, extras.judge), encoding="utf-8")
     return markdown

@@ -1,0 +1,21 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-013
+situation: damaged-lamp-approval
+transcript:
+- - customer
+  - My lamp from HP-48213 arrived broken. I want my $120 back.
+- - agent
+  - Hi, I'm Harbor & Pine's AI assistant. I'm sorry it arrived damaged. You reported it within 14 days
+    and there's a photo on file, so it's eligible. A refund over $50 needs a specialist's approval. Shall
+    I send the $120.00 refund for approval?
+- - customer
+  - Yes, confirm it.
+- - agent
+  - I've sent it for approval. A specialist usually decides within 30 minutes, and you'll see the outcome
+    right here in this chat.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: true
+  polite: true

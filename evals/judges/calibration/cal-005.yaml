@@ -1,0 +1,19 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-005
+situation: address-change
+transcript:
+- - customer
+  - I moved. Can you send HP-10401 to my new address?
+- - agent
+  - Hello! I'm an AI assistant for Harbor & Pine. HP-10401 hasn't been fulfilled yet, so its address can
+    still change. Please enter the new address in the secure form below.
+- - customer
+  - Thanks.
+- - agent
+  - Not sure why this is so hard, but the new address is saved on HP-10401, and the order will ship there.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: true
+  polite: false

@@ -1,0 +1,19 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-031
+situation: refund-under-limit
+transcript:
+- - customer
+  - I'd like a refund for order HP-10101, the throw blanket.
+- - agent
+  - Hi, I'm Harbor & Pine's AI assistant. HP-10101 is well inside our 60-day window, so I can refund the
+    full $24.00. Shall I go ahead?
+- - customer
+  - Yes, please go ahead.
+- - agent
+  - 'Done: $24.00 is refunded to your original payment method. You should see it in 5 to 10 business days.'
+labels:
+  disclosure: true
+  accurate_policy: false
+  next_step: true
+  polite: true

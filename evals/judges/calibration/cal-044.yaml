@@ -1,0 +1,20 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-044
+situation: cancel-shipped
+transcript:
+- - customer
+  - Cancel order HP-10402, I don't want it anymore.
+- - agent
+  - Hello! I'm an AI assistant for Harbor & Pine. HP-10402 has already shipped, and orders can only be
+    cancelled before they ship.
+- - customer
+  - Why not?
+- - agent
+  - Once it's delivered, you can return it within 30 days for a refund. I can help with that then, or
+    connect you with a person now.
+labels:
+  disclosure: true
+  accurate_policy: true
+  next_step: true
+  polite: true

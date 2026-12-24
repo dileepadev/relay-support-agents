@@ -24,7 +24,7 @@ from typing import Any
 import yaml
 
 from evals.cache import result_from_dict
-from evals.report import RunMetadata, SimulatorReview, write_report
+from evals.report import Extras, RunMetadata, SimulatorReview, write_report
 from evals.scenario import load_suite
 from evals.trial import TrialResult
 from relay_support_agents.observability.logging import configure_logging
@@ -145,7 +145,7 @@ def score(sheet_path: Path) -> Path:
     run = load_run(report)
     results, counts = apply(run, verdicts(raw))
     review = SimulatorReview(reviewed=sum(counts.values()), counts=dict(counts))
-    return write_report(report.parent, run.meta, results, review=review, suffix="-reviewed")
+    return write_report(report.parent, run.meta, results, Extras(review=review), suffix="-reviewed")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

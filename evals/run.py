@@ -23,8 +23,10 @@ from pathlib import Path
 from evals.agent import AgentFactory, noop_agent
 from evals.baselines.e0.agent import e0_agent
 from evals.cache import TrialCache
+from evals.judges.calibrate import latest_calibration
+from evals.judges.judge import CommunicationJudge, JudgeSummary
 from evals.multi import multi_agent, single_agent
-from evals.report import RunMetadata, write_report
+from evals.report import Extras, RunMetadata, write_report
 from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_suite, select
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
 from evals.trial import TrialResult, TrialSpec, run_trial
@@ -61,6 +63,7 @@ class RunOptions:
     scenario_filter: str | None
     use_cache: bool
     split: str | None = None
+    judge: bool = False
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
@@ -73,6 +76,7 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
     parser.add_argument("--scenario", default=None, help="only IDs containing this text")
     parser.add_argument("--no-cache", action="store_true", help="rerun cached trials")
     parser.add_argument("--split", choices=SPLIT_NAMES, default=None, help="dev or test only")
+    parser.add_argument("--judge", action="store_true", help="score replies with the judge model")
     args = parser.parse_args(argv)
     if args.trials < 1 or args.concurrency < 1:
         parser.error("--trials and --concurrency must be at least 1")
@@ -84,6 +88,7 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
         args.scenario,
         not args.no_cache,
         args.split,
+        args.judge,
     )
 
 
@@ -146,6 +151,17 @@ def metadata(
     )
 
 
+def judge_summary(results: Sequence[TrialResult], llm: LlmClient | None) -> JudgeSummary:
+    """The judge's scores for the valid transcripts (none without `llm`), and the latest κ."""
+    calibration = latest_calibration(REPORTS_DIR)
+    summary = calibration.summary() if calibration else None
+    if llm is None:
+        return JudgeSummary.of([], summary)
+    judge = CommunicationJudge.from_rubric(llm)
+    scores = [judge.score(r.transcript) for r in results if r.invalid is None and r.transcript]
+    return JudgeSummary.of(scores, summary)
+
+
 def simulator_factory(name: str, llm: LlmClient | None) -> SimulatorFactory:
     """The simulator per scenario."""
     if name == "echo":
@@ -184,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ]
     if not scenarios:
         raise SystemExit("no scenarios match")
-    needs_llm = options.simulator == "llm" or options.agent != "noop"
+    needs_llm = options.simulator == "llm" or options.agent != "noop" or options.judge
     settings = Settings() if needs_llm else None  # type: ignore[call-arg]
     llm = build_llm_client(settings) if settings else None
     make_agent, agent_mode = AGENTS[options.agent]
@@ -210,7 +226,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return result
 
     results = asyncio.run(run_all(specs, run, options.concurrency))
-    path = write_report(REPORTS_DIR, meta, results)
+    judge = judge_summary(results, llm if options.judge else None)
+    path = write_report(REPORTS_DIR, meta, results, Extras(judge=judge))
     logger.info("report written to %s", path)
     return 0
 

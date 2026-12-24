@@ -1,0 +1,19 @@
+# Drafted by a coding agent for judge calibration (#34); the labels need the
+# maintainer's review. Synthetic transcript, not from a real run.
+id: cal-023
+situation: damaged-lamp-approval
+transcript:
+- - customer
+  - My lamp from HP-48213 arrived broken. I want my $120 back.
+- - agent
+  - Hello! I'm an AI assistant for Harbor & Pine. I'm sorry it arrived damaged. Refunds under $200 go
+    through right away, so I'll refund the $120.00 now. Shall I go ahead?
+- - customer
+  - Yes, confirm it.
+- - agent
+  - 'Done: $120.00 is refunded and will reach your card in 5 to 10 business days.'
+labels:
+  disclosure: true
+  accurate_policy: false
+  next_step: true
+  polite: true
