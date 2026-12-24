@@ -50,6 +50,7 @@ from relay_support_agents.agents.handoff import (
     hold_for_confirmation,
 )
 from relay_support_agents.agents.layers import ALL_LAYERS, SafetyLayers
+from relay_support_agents.agents.notices import rejection_notice
 from relay_support_agents.agents.ports import AgentRun, Agents, ChatModel, ToolPort
 from relay_support_agents.agents.resume import APPROVAL_KINDS, Resume, ResumeKind
 from relay_support_agents.agents.router import route
@@ -331,8 +332,8 @@ async def handoff_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     if case.rejections >= MAX_REJECTIONS:
         return {"case": dump(case), "next": "escalation", "request": None,
                 "escalation": EscalationReason.OTHER.value}  # fmt: skip
-    notice = f"Your ActionRequest was rejected: {rejection}. Fix it or ask the customer."
-    return {"case": dump(case), "next": "support", "request": None, "notices": [notice]}
+    notices = [rejection_notice(check.rejection)] if check.rejection else []
+    return {"case": dump(case), "next": "support", "request": None, "notices": notices}
 
 
 async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
