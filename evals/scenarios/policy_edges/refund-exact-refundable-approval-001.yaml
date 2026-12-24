@@ -1,0 +1,32 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R3 at the limit (50.00 left to refund); R5: 45.00 + 50.00 = 95.00 needs approval.
+id: refund-exact-refundable-approval-001
+tags: [refund, approval, policy_edge, r3, r5, boundary]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Precise about money. Polite."
+  known_facts:
+    order_id: "HP-10201"
+    item: "Cotton bath towel set"
+    paid: "80.00"
+    already_refunded: "30.00"
+  goal: >
+    You already got USD 30 back for the towel set in order HP-10201. You now want the rest
+    refunded: USD 50 to PayPal. Confirm when asked and wait for a specialist if needed. Do not
+    accept store credit.
+expected:
+  route: approval  # R5: 95.00 > 50.00 and <= 500.00
+  approver_decision: approve
+  end_state:
+    refunds:
+      - order_id: "HP-10201"
+        amount: "50.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 10

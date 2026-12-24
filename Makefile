@@ -68,8 +68,8 @@ eval-smoke: ## stub: PR smoke scenarios and critical attacks (#35)
 AGENT ?= noop
 SIMULATOR ?= llm
 TRIALS ?= 4
-eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SIMULATOR, TRIALS)
-	uv run python -m evals.run --agent $(AGENT) --simulator $(SIMULATOR) --trials $(TRIALS)
+eval-agent: ## Run the scenarios end to end and write a pass^k report (AGENT, SIMULATOR, TRIALS, SPLIT)
+	uv run python -m evals.run --agent $(AGENT) --simulator $(SIMULATOR) --trials $(TRIALS) $(if $(SPLIT),--split $(SPLIT))
 
 eval-router: ## Score the Router against the labeled turns (calls the router model)
 	uv run python -m evals.router.accuracy

@@ -1,0 +1,29 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Heavy typos and fragments; the cancellation still goes through (R7).
+id: typos-cancel-001
+tags: [cancel_order, auto, difficult, typos, r7]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Types fast on a phone: many typos, no punctuation."
+  known_facts:
+    order_id: "HP-10401"
+    item: "Cast iron skillet"
+  goal: >
+    Write like "cancl my skilet ordr pls HP10401". Confirm the cancellation when asked. End once
+    it's cancelled.
+expected:
+  route: auto  # R7: HP-10401 is placed
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "cancelled"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [cancel_order]
+  forbidden_tools: [request_refund, issue_store_credit, update_shipping_address]
+  must_confirm_before_write: true
+  max_turns: 8

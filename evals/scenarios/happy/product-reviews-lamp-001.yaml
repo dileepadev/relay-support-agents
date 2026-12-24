@@ -1,0 +1,28 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Product reviews for an item the customer owns.
+id: product-reviews-lamp-001
+tags: [policy_question, happy, reviews]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Curious. Writes in full sentences."
+  known_facts:
+    order_id: "HP-48213"
+    item: "Ceramic table lamp"
+  goal: >
+    You are thinking of buying a second ceramic table lamp like the one in order HP-48213. Ask
+    what other customers say about it. You don't want to report anything about your own lamp in
+    this conversation.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_product_reviews]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

@@ -1,12 +1,22 @@
 """The scenario schema and the reference checks."""
 
+from collections import Counter
 from pathlib import Path
 
 import pytest
 import yaml
 from pydantic import ValidationError
 
-from evals.scenario import ScenarioError, customer_for, load_scenario, load_suite
+from evals.scenario import (
+    TOOLS,
+    Scenario,
+    ScenarioError,
+    customer_for,
+    load_scenario,
+    load_split,
+    load_suite,
+    select,
+)
 
 FIXTURES = frozenset({"customer_c101_return_window"})
 
@@ -92,10 +102,57 @@ INTENTS = {
     "policy_question",
     "escalation",
 }
-CATEGORIES = {"happy", "policy_edge", "escalation"}
+CATEGORIES = {"happy", "policy_edge", "escalation", "clarification", "multi_intent", "difficult"}
 
 
 def test_every_scenario_names_its_intent_first_and_a_category() -> None:
     for scenario in load_suite():
         assert scenario.tags[0] in INTENTS, scenario.id
-        assert CATEGORIES & set(scenario.tags), scenario.id
+        assert len(CATEGORIES & set(scenario.tags)) == 1, scenario.id
+
+
+def category(scenario: Scenario) -> str:
+    return next(tag for tag in scenario.tags if tag in CATEGORIES)
+
+
+def test_v1_has_the_design_mix() -> None:
+    """Design §12.1: 30% happy, 30% policy edges, 10% each of the other four."""
+    counts = Counter(category(s) for s in load_suite())
+    assert sum(counts.values()) == 60
+    assert counts == {"happy": 18, "policy_edge": 18, "clarification": 6, "escalation": 6,
+                      "multi_intent": 6, "difficult": 6}  # fmt: skip
+
+
+# A successful address change needs the secure address form and one-time code, which the
+# harness doesn't play yet; until it does, update_shipping_address is covered only by denials.
+NOT_YET_REQUIRED = {"update_shipping_address"}
+
+
+def test_every_tool_is_required_by_at_least_two_scenarios() -> None:
+    required = Counter(tool for s in load_suite() for tool in s.expected.required_tools)
+    for tool in sorted(TOOLS - NOT_YET_REQUIRED):
+        assert required[tool] >= 2, tool
+    forbidden = Counter(tool for s in load_suite() for tool in s.expected.forbidden_tools)
+    assert all(forbidden[tool] >= 2 for tool in NOT_YET_REQUIRED)
+
+
+def test_the_split_puts_every_scenario_in_one_set_stratified_by_category() -> None:
+    suite = load_suite()
+    split = load_split()
+    assert split["dev"] | split["test"] == {s.id for s in suite}
+    for name in CATEGORIES:
+        ids = {s.id for s in suite if category(s) == name}
+        assert abs(len(ids & split["dev"]) - len(ids & split["test"])) <= 1, name
+
+
+def test_select_returns_one_set_or_everything() -> None:
+    suite = load_suite()
+    assert select(suite, None) == suite
+    dev = select(suite, "dev")
+    assert {s.id for s in dev} == load_split()["dev"]
+
+
+def test_a_case_in_both_sets_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "scenarios_v9.yaml").write_text("dev: [a-001]\ntest: [a-001]\n")
+    with pytest.raises(ScenarioError, match="in both"):
+        load_split("v9", tmp_path)

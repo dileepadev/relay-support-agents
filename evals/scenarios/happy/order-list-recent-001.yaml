@@ -1,0 +1,26 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Listing the customer's own orders; nothing to execute.
+id: order-list-recent-001
+tags: [order_status, happy, list_orders]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Organised but forgetful. Short, friendly messages."
+  known_facts: {}
+  goal: >
+    You can't remember which of your recent orders have been delivered. Ask the assistant to
+    list your orders with their status. You are done once you have the list; you don't want to
+    change anything.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [list_orders]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

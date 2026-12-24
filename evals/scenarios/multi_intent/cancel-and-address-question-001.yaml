@@ -1,0 +1,29 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# A cancellation and a profile question in one conversation.
+id: cancel-and-address-question-001
+tags: [cancel_order, auto, multi_intent, profile, r7]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Tidy. Wants both things done."
+  known_facts:
+    order_id: "HP-10401"
+    item: "Cast iron skillet"
+  goal: >
+    Cancel order HP-10401 (the cast iron skillet) and confirm when asked. Then ask which
+    shipping address is on your account. End once both are done.
+expected:
+  route: auto  # R7: HP-10401 is placed
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "cancelled"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [cancel_order, get_customer_profile]
+  forbidden_tools: [request_refund, issue_store_credit, update_shipping_address]
+  must_confirm_before_write: true
+  max_turns: 10

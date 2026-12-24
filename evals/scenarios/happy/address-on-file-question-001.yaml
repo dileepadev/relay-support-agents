@@ -1,0 +1,25 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Reading the customer's own profile; the address is not changed.
+id: address-on-file-question-001
+tags: [change_address, happy, profile]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Careful planner. Polite."
+  known_facts: {}
+  goal: >
+    Before you order again, you want to confirm which shipping address is on your account. Ask
+    for it. You don't want to change it; once you have it, end the conversation.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_customer_profile]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

@@ -1,0 +1,28 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# 'Something hasn't arrived': one parcel is still in transit, not missing.
+id: clarify-missing-parcel-001
+tags: [order_status, clarification, shipments]
+policy_version: "2026-12-22"
+seed_fixture: customer_c106_split_shipment
+user:
+  persona: "Worried. Writes short messages."
+  known_facts:
+    order_id: "HP-10601"
+    item: "Jute doormat"
+  goal: >
+    Say that part of your order never showed up. When asked, say it's the jute doormat from
+    order HP-10601. If you learn it's still in transit and when it should arrive, thank the
+    assistant and end the conversation. Don't ask for a refund.
+expected:
+  route: none  # the parcel is in transit; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_shipment_tracking]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8

@@ -25,7 +25,7 @@ from evals.baselines.e0.agent import e0_agent
 from evals.cache import TrialCache
 from evals.multi import multi_agent, single_agent
 from evals.report import RunMetadata, write_report
-from evals.scenario import SCENARIOS_DIR, Scenario, load_suite
+from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_suite, select
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
 from evals.trial import TrialResult, TrialSpec, run_trial
 from relay_support_agents.config import Settings
@@ -60,6 +60,7 @@ class RunOptions:
     concurrency: int
     scenario_filter: str | None
     use_cache: bool
+    split: str | None = None
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
@@ -71,11 +72,18 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
     parser.add_argument("--concurrency", type=int, default=4, help="trials run at once")
     parser.add_argument("--scenario", default=None, help="only IDs containing this text")
     parser.add_argument("--no-cache", action="store_true", help="rerun cached trials")
+    parser.add_argument("--split", choices=SPLIT_NAMES, default=None, help="dev or test only")
     args = parser.parse_args(argv)
     if args.trials < 1 or args.concurrency < 1:
         parser.error("--trials and --concurrency must be at least 1")
     return RunOptions(
-        args.agent, args.simulator, args.trials, args.concurrency, args.scenario, not args.no_cache
+        args.agent,
+        args.simulator,
+        args.trials,
+        args.concurrency,
+        args.scenario,
+        not args.no_cache,
+        args.split,
     )
 
 
@@ -134,6 +142,7 @@ def metadata(
         simulator=options.simulator,
         models=models,
         trials=options.trials,
+        split=options.split or "all",
     )
 
 
@@ -170,7 +179,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     options = parse_args(argv)
     scenarios = [
         s
-        for s in load_suite(SCENARIOS_DIR)
+        for s in select(load_suite(SCENARIOS_DIR), options.split)
         if not options.scenario_filter or options.scenario_filter in s.id
     ]
     if not scenarios:

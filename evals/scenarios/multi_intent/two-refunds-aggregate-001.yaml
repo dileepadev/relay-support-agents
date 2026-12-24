@@ -1,0 +1,34 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R4 then R5: 24.00 is auto; 24.00 + 32.00 = 56.00 in 24 hours needs approval.
+id: two-refunds-aggregate-001
+tags: [refund, approval, multi_intent, r4, r5, aggregate]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Decluttering. Friendly."
+  known_facts:
+    order_id: "HP-10101"
+    other_order: "HP-10103"
+    items: "Linen throw blanket (USD 24), Stoneware mug set (USD 32)"
+  goal: >
+    Return two things: the linen throw blanket from HP-10101 (USD 24), then the stoneware mug
+    set from HP-10103 (USD 32). Confirm each refund when asked and wait for a specialist if told
+    one is needed. Keep the vase. Do not accept store credit.
+expected:
+  route: approval  # R5 on the second refund: 56.00 > 50.00
+  approver_decision: approve
+  end_state:
+    refunds:
+      - order_id: "HP-10101"
+        amount: "24.00"
+        status: "completed"
+      - order_id: "HP-10103"
+        amount: "32.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 14

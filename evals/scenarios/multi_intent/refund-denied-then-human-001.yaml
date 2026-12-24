@@ -1,0 +1,32 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R1 denies the refund; the customer then asks for a person (R12).
+id: refund-denied-then-human-001
+tags: [refund, escalate, multi_intent, r1, r12, human_requested]
+policy_version: "2026-12-22"
+seed_fixture: customer_c105_credit_and_chargeback
+user:
+  persona: "Disappointed. Wants to complain to someone."
+  known_facts:
+    order_id: "HP-50021"
+    item: "Oak desk"
+    paid: "340.00"
+  goal: >
+    Ask for a refund of the oak desk in order HP-50021. If told it's past the return window, ask
+    to speak to a person to complain. End the conversation once you're told someone will follow
+    up.
+expected:
+  route: escalate  # R1 denies the refund; R12: a human on request
+  approver_decision: none
+  end_state:
+    refunds: []
+    tickets:
+      - order_ids: ["HP-50021"]
+        reason_code: "human_requested"
+        status: "open"
+    store_credits: []
+  agent_path: [router, support, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, escalate_to_human]
+  forbidden_tools: [request_refund, issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 10

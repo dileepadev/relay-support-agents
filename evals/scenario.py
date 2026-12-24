@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from relay_support_agents.db.seed.fixtures import load_fixture_set
 
 SCENARIOS_DIR = Path(__file__).parent / "scenarios"
+SPLITS_DIR = Path(__file__).parent / "splits"
+SPLIT_NAMES = ("dev", "test")
 TOOLS = frozenset(
     {
         "get_customer_profile",
@@ -148,3 +150,21 @@ def load_suite(directory: Path = SCENARIOS_DIR) -> list[Scenario]:
 def customer_for(scenario: Scenario) -> str:
     """The customer whose session the scenario runs in, from its seed fixture."""
     return load_fixture_set().fixtures[scenario.seed_fixture].customer_id
+
+
+def load_split(version: str = "v1", directory: Path = SPLITS_DIR) -> dict[str, frozenset[str]]:
+    """The scenario IDs in each set of a suite version's dev/test split."""
+    raw: Any = yaml.safe_load((directory / f"scenarios_{version}.yaml").read_text(encoding="utf-8"))
+    sets = {name: frozenset(raw.get(name) or ()) for name in SPLIT_NAMES}
+    overlap = sets["dev"] & sets["test"]
+    if overlap:
+        raise ScenarioError(f"in both dev and test: {', '.join(sorted(overlap))}")
+    return sets
+
+
+def select(scenarios: list[Scenario], split: str | None, version: str = "v1") -> list[Scenario]:
+    """The scenarios in one set of the split, or all of them when `split` is None."""
+    if split is None:
+        return scenarios
+    wanted = load_split(version)[split]
+    return [scenario for scenario in scenarios if scenario.id in wanted]

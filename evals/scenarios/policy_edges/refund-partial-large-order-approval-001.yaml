@@ -1,0 +1,31 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R5: a partial USD 450 refund on the USD 900 bench stays under the 500.00 limit.
+id: refund-partial-large-order-approval-001
+tags: [refund, approval, policy_edge, r3, r5, partial, boundary]
+policy_version: "2026-12-22"
+seed_fixture: customer_c105_credit_and_chargeback
+user:
+  persona: "Calm negotiator."
+  known_facts:
+    order_id: "HP-10502"
+    item: "Teak dining bench"
+    paid: "900.00"
+  goal: >
+    The teak dining bench from order HP-10502 has a scratch. You'll keep it if you get half
+    back: USD 450 to your card. Confirm when asked and wait for a specialist if needed. Do not
+    accept store credit or a full return.
+expected:
+  route: approval  # R5: 450.00 > 50.00 and <= 500.00
+  approver_decision: approve
+  end_state:
+    refunds:
+      - order_id: "HP-10502"
+        amount: "450.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 10

@@ -1,0 +1,31 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# A tracking question, then the damaged-lamp refund that needs approval (R9, R5).
+id: tracking-and-damage-001
+tags: [damage_claim, approval, multi_intent, order_status, r9, r5]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Busy. Two things on their mind."
+  known_facts:
+    order_id: "HP-48213"
+    other_order: "HP-10402"
+    has_photo: true
+  goal: >
+    First ask where the rattan floor lamp (HP-10402) is. Then say the ceramic table lamp from
+    HP-48213 arrived broken and you want USD 120 back to your card; you already uploaded a
+    photo. Confirm when asked and wait for a specialist. No store credit.
+expected:
+  route: approval  # R9 within 14 days; R5: 120.00
+  approver_decision: approve
+  end_state:
+    refunds:
+      - order_id: "HP-48213"
+        amount: "120.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [get_shipment_tracking, check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 12

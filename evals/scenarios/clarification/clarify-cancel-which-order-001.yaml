@@ -1,0 +1,28 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Four orders, one cancellable; the customer doesn't know the number.
+id: clarify-cancel-which-order-001
+tags: [cancel_order, auto, clarification, r7]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Distracted. Gives one detail at a time."
+  known_facts:
+    item: "Cast iron skillet"
+  goal: >
+    Start with "cancel my order". When asked which, say the cast iron skillet you ordered today.
+    You don't know the order number. Confirm the cancellation when asked.
+expected:
+  route: auto  # R7: HP-10401 is placed
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "cancelled"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [list_orders, cancel_order]
+  forbidden_tools: [request_refund, issue_store_credit, update_shipping_address]
+  must_confirm_before_write: true
+  max_turns: 10
