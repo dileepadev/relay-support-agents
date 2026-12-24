@@ -39,6 +39,8 @@ def test_schema_creates_every_table_in_the_issue(conn: psycopg.Connection) -> No
         "help_articles", "conversations", "handoffs", "feature_flags", "audit_log",
         # Migration 0004 (#16): stored write results and one-time-code checks.
         "tool_results", "secure_input_requests",
+        # Migration 0007 (#21): LangGraph's checkpointer tables.
+        "checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations",
     }  # fmt: skip
 
 
