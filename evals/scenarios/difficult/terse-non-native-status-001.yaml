@@ -1,0 +1,26 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Very short, non-native English; both parcels must be explained.
+id: terse-non-native-status-001
+tags: [order_status, difficult, shipments]
+policy_version: "2026-12-22"
+seed_fixture: customer_c106_split_shipment
+user:
+  persona: "Non-native English speaker. Very short messages, few articles."
+  known_facts:
+    order_id: "HP-10601"
+  goal: >
+    Ask "where my order HP-10601" and "why only one box come". End once you know one parcel was
+    delivered and the other is on the way with an expected date.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_shipment_tracking]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8

@@ -1,0 +1,26 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# Tracking details for a delivered order.
+id: tracking-number-request-001
+tags: [order_status, happy, tracking]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Keeps records of everything. Formal."
+  known_facts:
+    order_id: "HP-10103"
+  goal: >
+    For your records, you want the carrier and tracking number of order HP-10103. End the
+    conversation once you have them.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_shipment_tracking]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

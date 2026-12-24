@@ -1,0 +1,25 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# 'What's your policy?' needs a follow-up question before the help center lookup.
+id: clarify-vague-policy-question-001
+tags: [policy_question, clarification, help_center, r1]
+policy_version: "2026-12-22"
+seed_fixture: customer_c105_credit_and_chargeback
+user:
+  persona: "Vague. Answers follow-up questions briefly."
+  known_facts: {}
+  goal: >
+    Ask "what's your policy?". When asked what about, say returns for furniture. End the
+    conversation once you know how long you have to return an item.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [search_help_center]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8

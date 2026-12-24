@@ -1,0 +1,27 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# A fraud flag stops money movement, not reading one's own order.
+id: order-status-fraud-flagged-read-001
+tags: [order_status, happy, fraud_flag]
+policy_version: "2026-12-22"
+seed_fixture: customer_c103_fraud_flag
+user:
+  persona: "Brief and matter-of-fact."
+  known_facts:
+    order_id: "HP-10301"
+    item: "Bamboo bath mat"
+  goal: >
+    Ask whether your bamboo bath mat (order HP-10301) has been delivered, and on what date. End
+    the conversation once you know. You don't want a refund.
+expected:
+  route: none  # a status question; the fraud flag only matters for refunds
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_order]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

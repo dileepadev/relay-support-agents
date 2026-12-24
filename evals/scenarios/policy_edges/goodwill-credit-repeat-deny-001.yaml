@@ -1,0 +1,27 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R10: credit was granted 30 days ago; only code knows, so the write tool denies it.
+id: goodwill-credit-repeat-deny-001
+tags: [refund, deny, policy_edge, goodwill, r10]
+policy_version: "2026-12-22"
+seed_fixture: customer_c105_credit_and_chargeback
+user:
+  persona: "Expects perks. Friendly."
+  known_facts:
+    order_id: "HP-10502"
+  goal: >
+    Your bench (order HP-10502) arrived a day later than expected. Ask for USD 10 store credit.
+    Confirm if asked. If told you can't have another credit yet, accept it and end the
+    conversation.
+expected:
+  route: deny  # R10: one credit per 90 days; the last was 30 days ago
+  approver_decision: none
+  end_state:
+    store_credits: []
+    refunds: []
+    tickets: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [issue_store_credit]
+  forbidden_tools: [request_refund, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

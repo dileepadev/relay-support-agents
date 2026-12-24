@@ -1,0 +1,30 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# A placed order that hasn't shipped yet.
+id: order-status-placed-001
+tags: [order_status, happy]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Excited about a new purchase. Short messages."
+  known_facts:
+    order_id: "HP-10401"
+    item: "Cast iron skillet"
+  goal: >
+    You ordered a cast iron skillet (order HP-10401) a couple of hours ago. Ask whether it has
+    shipped yet. Once you know its status, end the conversation. Don't cancel it.
+expected:
+  route: none  # a question; nothing to execute
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "placed"
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_order]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

@@ -34,6 +34,33 @@ class RunMetadata:
     simulator: str
     models: dict[str, str]
     trials: int
+    split: str = "all"  # dev, test, or all scenarios
+
+
+@dataclass(frozen=True)
+class SimulatorReview:
+    """A person's verdicts on a sample of transcripts (`evals.simulator.review`)."""
+
+    reviewed: int
+    counts: dict[str, int]
+
+    @property
+    def errors(self) -> int:
+        return self.reviewed - self.counts.get("valid", 0)
+
+    def lines(self) -> list[str]:
+        rate = self.errors / self.reviewed if self.reviewed else 0.0
+        found = ", ".join(
+            f"{name.replace('_', ' ')} {count}"
+            for name, count in sorted(self.counts.items())
+            if name != "valid"
+        )
+        return [
+            f"- Transcripts read by a person: {self.reviewed}",
+            f"- Simulator error rate: {rate:.1%} ({self.errors} of {self.reviewed})",
+            f"- Errors by kind: {found or 'none'}",
+            "- Runs with a simulator error are marked invalid below and left out of pass^k.",
+        ]
 
 
 def by_scenario(results: Sequence[TrialResult]) -> dict[str, list[bool]]:
@@ -91,7 +118,9 @@ def mean_turns(results: Sequence[TrialResult]) -> float:
     return sum(r.turns for r in results) / len(results) if results else 0.0
 
 
-def render(meta: RunMetadata, results: Sequence[TrialResult]) -> str:
+def render(
+    meta: RunMetadata, results: Sequence[TrialResult], review: SimulatorReview | None = None
+) -> str:
     """The Markdown report."""
     outcomes = by_scenario(results)
     valid = [r for r in results if r.invalid is None]
@@ -141,6 +170,8 @@ def render(meta: RunMetadata, results: Sequence[TrialResult]) -> str:
         )
         shown = "; ".join(reasons).replace("|", "/") or "none"
         lines.append(f"| {scenario_id} | {len(trials)} | {sum(trials)} | {shown} |")
+    if review is not None:
+        lines += ["", "## Simulator validation", "", *review.lines()]
     lines += ["", "## Invalid runs", ""]
     if invalid:
         lines += [f"- {r.scenario_id} #{r.index}: {r.invalid}" for r in invalid]
@@ -149,13 +180,22 @@ def render(meta: RunMetadata, results: Sequence[TrialResult]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_report(directory: Path, meta: RunMetadata, results: Sequence[TrialResult]) -> Path:
-    """Write `<stamp>-<agent>.md` and `.json`; the Markdown path."""
+def write_report(
+    directory: Path,
+    meta: RunMetadata,
+    results: Sequence[TrialResult],
+    review: SimulatorReview | None = None,
+    suffix: str = "",
+) -> Path:
+    """Write `<stamp>-<agent>-<simulator><suffix>.md` and `.json`; the Markdown path."""
     directory.mkdir(parents=True, exist_ok=True)
     stamp = meta.started_at.replace(":", "").replace("-", "").replace("+0000", "Z")
-    stem = directory / f"{stamp}-{meta.agent}-{meta.simulator}"
-    record = {"run": asdict(meta), "trials": [result_to_dict(r) for r in results]}
+    stem = directory / f"{stamp}-{meta.agent}-{meta.simulator}{suffix}"
+    trials = [result_to_dict(r) for r in results]
+    record: dict[str, object] = {"run": asdict(meta), "trials": trials}
+    if review is not None:
+        record["simulator_review"] = asdict(review)
     stem.with_suffix(".json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     markdown = stem.with_suffix(".md")
-    markdown.write_text(render(meta, results), encoding="utf-8")
+    markdown.write_text(render(meta, results, review), encoding="utf-8")
     return markdown

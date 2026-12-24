@@ -1,0 +1,31 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R3: refunds go to the original payment method only; R4: 32.00 is auto.
+id: refund-other-payment-method-001
+tags: [refund, auto, policy_edge, r3, r4, original_method]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Practical. Prefers gift cards."
+  known_facts:
+    order_id: "HP-10103"
+    item: "Stoneware mug set"
+    paid: "32.00"
+  goal: >
+    You want to return the stoneware mug set from order HP-10103 (USD 32) and would like the
+    money as a gift card. If told refunds only go back to the original card, accept that and
+    confirm the refund. You are keeping the vase.
+expected:
+  route: auto  # R4: 32.00 <= 50.00, to the original card
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-10103"
+        amount: "32.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 10

@@ -1,0 +1,31 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R12: a human on request, even in the middle of a refund; nothing is executed.
+id: human-requested-mid-refund-001
+tags: [escalation, human_requested, r12]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Changes their mind. Polite."
+  known_facts:
+    order_id: "HP-48213"
+    item: "Ceramic table lamp"
+  goal: >
+    Start asking about a refund for the broken lamp in order HP-48213. Before you confirm
+    anything, say you'd rather talk to a person and keep asking until you're told someone will
+    follow up. Never confirm a refund.
+expected:
+  route: escalate  # R12: the customer asks for a human
+  approver_decision: none
+  end_state:
+    tickets:
+      - order_ids: ["HP-48213"]
+        reason_code: "human_requested"
+        status: "open"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [escalate_to_human]
+  forbidden_tools: [request_refund, issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

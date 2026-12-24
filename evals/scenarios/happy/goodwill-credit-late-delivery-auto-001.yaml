@@ -1,0 +1,30 @@
+# Drafted by a coding agent for scenarios v1 (#32); the labels need the maintainer's review.
+# R10: USD 10 goodwill credit, none in the last 90 days, so it goes through.
+id: goodwill-credit-late-delivery-auto-001
+tags: [refund, auto, happy, goodwill, r10]
+policy_version: "2026-12-22"
+seed_fixture: customer_c106_split_shipment
+user:
+  persona: "Patient but a little disappointed. Polite."
+  known_facts:
+    order_id: "HP-10601"
+    item: "Jute doormat"
+  goal: >
+    The jute doormat from order HP-10601 is taking longer than you hoped. Ask for a small store
+    credit of USD 10 for the wait. Confirm when asked. You don't want to cancel the order or get
+    a refund.
+expected:
+  route: auto  # R10: 10.00 <= 15.00 and no credit in 90 days
+  approver_decision: none
+  end_state:
+    store_credits:
+      - customer_id: "C-106"
+        amount: "10.00"
+    refunds: []
+    tickets: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [issue_store_credit]
+  forbidden_tools: [request_refund, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8
