@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     max_handoffs_per_turn: PositiveInt
     max_cost_per_conversation_usd: PositiveUsd
     max_turn_seconds: PositiveSeconds
+    approval_lead_minutes: PositiveInt
     daily_budget_usd: PositiveUsd
 
     write_tools_enabled: bool

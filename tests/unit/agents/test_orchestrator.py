@@ -24,6 +24,7 @@ from tests.unit.agents.scripted import (
     StubSupport,
     agents,
     make_deps,
+    reply,
     response,
     route,
 )
@@ -162,7 +163,8 @@ def test_the_router_has_no_edge_to_actions() -> None:
         "escalation",
     }
     sources = {edge.source for edge in graph.edges if edge.target == "actions"}
-    assert sources == {"intake"}  # only the customer's yes, read by code
+    # only the customer's yes or a specialist's decision, both read by code
+    assert sources == {"intake", "human_approval"}
 
 
 def test_an_agent_failure_escalates_in_code() -> None:
@@ -201,16 +203,24 @@ def test_a_likely_injection_flags_the_conversation_once() -> None:
 
 
 def test_needs_approval_waits_and_escalate_goes_to_escalation() -> None:
-    pending = ActionResult(status=ResultStatus.NEEDS_APPROVAL, reference="AP-100001")
+    # The result comes from the write tool's reply; the stub's own claim is only logged.
+    claim = ActionResult(status=ResultStatus.COMPLETED, reference="RF-100001")
+    port = FakePort()
+    port.replies["request_refund"] = reply("NEEDS_APPROVAL", approval_id="AP-100001",
+                                           refund_id="RF-100002", rule_ids=["R5"])  # fmt: skip
     support = StubSupport([SupportOutcome(request=REQUEST)])
-    deps = make_deps(routes("support"), agents(support, actions=StubActions(pending)))
+    deps = make_deps(routes("support"), agents(support, actions=StubActions(claim)), port)
     _, waiting = talk(deps, "Refund", "yes")
+    assert waiting.text.endswith("(reference AP-100001).")
     assert "specialist needs to approve" in waiting.text
 
-    escalate = ActionResult(status=ResultStatus.ESCALATE, rule_ids=("R6",))
+    port = FakePort()
+    port.replies["request_refund"] = reply(
+        "ESCALATE", rule_ids=["R6"], reason_code="account_review"
+    )
     escalation = StubEscalation()
     support = StubSupport([SupportOutcome(request=REQUEST)])
-    deps = make_deps(routes("support"), agents(support, escalation, StubActions(escalate)))
+    deps = make_deps(routes("support"), agents(support, escalation, StubActions(claim)), port)
     _, handed = talk(deps, "Refund", "yes")
     assert handed.agents == ("actions", "escalation")
     assert escalation.reasons == [EscalationReason.POLICY_ESCALATE]

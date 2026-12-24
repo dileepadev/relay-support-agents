@@ -4,6 +4,9 @@ Code decides every step. The Router only classifies; Support and Escalation retu
 outcomes; the handoff guard and the customer's "yes" stand between Support and Actions.
 Budgets end in escalation, never a loop. The graph state is plain JSON (`CaseState` dumped),
 so the Postgres checkpointer never rebuilds Python objects from stored bytes.
+
+A run starts at `intake` for a customer message, or at `human_approval` for a resume event
+(a specialist's decision, the approval SLA, a verified one-time code; see `resume.py`).
 """
 
 import json
@@ -20,6 +23,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
+from relay_support_agents.agents.actions import result_from
 from relay_support_agents.agents.budget import Budgets
 from relay_support_agents.agents.contracts import (
     ActionResult,
@@ -46,15 +50,21 @@ from relay_support_agents.agents.handoff import (
     hold_for_confirmation,
 )
 from relay_support_agents.agents.ports import AgentRun, Agents, ChatModel, ToolPort
+from relay_support_agents.agents.resume import APPROVAL_KINDS, Resume, ResumeKind
 from relay_support_agents.agents.router import route
 from relay_support_agents.agents.state import CaseState, Line, Speaker
 from relay_support_agents.agents.templates import (
+    ACTION_UNAVAILABLE_TEXT,
+    APPROVAL_EXPIRED_TEXT,
+    APPROVAL_LEAD_TEXT,
+    APPROVAL_REJECTED_TEXT,
     Reply,
     apply_reply,
     confirmation_card,
     read_reply,
     receipt,
 )
+from relay_support_agents.agents.tool_access import WRITE_TOOLS
 from relay_support_agents.agents.tool_session import ToolSession
 from relay_support_agents.llm.client import LlmStopError
 from relay_support_agents.llm.transport import LlmProviderError
@@ -81,6 +91,11 @@ RESULT_ESCALATION = {
     ResultStatus.ESCALATE: EscalationReason.POLICY_ESCALATE,
     ResultStatus.FAILED: EscalationReason.OTHER,
 }
+# Results after which the action is still open: a specialist or a one-time code is next.
+STILL_PENDING = frozenset({ResultStatus.NEEDS_APPROVAL, ResultStatus.NEEDS_SECURE_INPUT})
+FRESH: dict[str, Any] = {"agents": [], "reply": "", "cost": "0", "notices": [],
+                         "asks_confirmation": False, "guard_output": False,
+                         "request": None, "escalation": None}  # fmt: skip
 
 
 class TurnState(TypedDict, total=False):
@@ -97,6 +112,7 @@ class TurnState(TypedDict, total=False):
     request: dict[str, Any] | None
     escalation: str | None
     notices: list[str]
+    resume: dict[str, Any] | None
 
 
 HandoffSink = Callable[[HandoffRecord], None]
@@ -122,6 +138,7 @@ class GraphDeps:
     flag_conversation: FlagSink
     clock: Callable[[], datetime]
     agent_mode: str = "multi"
+    approval_token: str | None = None  # set for one resume only; never checkpointed
 
 
 Node = Runtime[GraphDeps]
@@ -180,9 +197,7 @@ async def intake(state: TurnState, runtime: Node) -> dict[str, Any]:
         deps.limiter,
         deps.scorer,
     )
-    fresh: dict[str, Any] = {"agents": [], "reply": "", "cost": "0", "notices": [],
-                             "asks_confirmation": False, "guard_output": False,
-                             "request": None, "escalation": None}  # fmt: skip
+    fresh = FRESH
     if verdict.block is not None:
         return {**fresh, "case": dump(case), "reply": BLOCKED_TEXT[verdict.block], "next": "finish"}
     for flag in verdict.risk_flags - case.risk_flags:
@@ -304,27 +319,88 @@ async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     if reason is not None:
         return to_code_escalation(case, reason)
     session = ToolSession(AgentName.ACTIONS, deps.port, case, deps.budgets.tools)
+    run = AgentRun(case, "", session)  # no customer text reaches Actions
     try:
-        outcome = await deps.agents.actions.run(AgentRun(case, "", session), request)
+        outcome = await deps.agents.actions.run(run, request, deps.approval_token)
     except AGENT_FAILURES:
-        return {**to_code_escalation(session.case, EscalationReason.OTHER), "agents": agents}
+        return {**await action_unavailable(deps, session.case), "agents": agents}
     case = add_cost(session.case, outcome.cost_usd)
-    case = case.model_copy(update={"pending_action": None})
-    result = outcome.result
+    result = result_from(session.last_write)
+    if outcome.result.status is not result.status:
+        logger.warning("actions result mismatch", extra={"event": "actions.result_mismatch",
+                       "claimed": outcome.result.status, "tool": result.status})  # fmt: skip
     await record(deps, case, handoff(case, "actions", "code", "ActionResult",
                                      payload=contract_payload(result)))  # fmt: skip
     return {**after_action(case, result), "agents": agents, "cost": spent(state, outcome.cost_usd)}
 
 
+async def action_unavailable(deps: GraphDeps, case: CaseState) -> dict[str, Any]:
+    """The Actions agent couldn't run: the action stays pending, a person finishes it."""
+    _, case = await escalate_in_code(deps.port, case, EscalationReason.OTHER)
+    text = ACTION_UNAVAILABLE_TEXT.format(ticket=case.ticket_id or "pending")
+    event = "Actions agent unavailable; the action stays pending."
+    return {"case": dump(case.with_event(event)), "next": "finish", "reply": text}
+
+
 def after_action(case: CaseState, result: ActionResult) -> dict[str, Any]:
+    if result.status not in STILL_PENDING:
+        case = case.model_copy(update={"pending_action": None, "pending_approval": None})
     if result.status in RESULT_ESCALATION:
         return {"case": dump(case), "next": "escalation",
                 "escalation": RESULT_ESCALATION[result.status].value}  # fmt: skip
     if result.status is ResultStatus.NEEDS_APPROVAL:
-        case = case.model_copy(update={"pending_approval": result.reference})
+        update = {"pending_approval": result.reference, "approval_lead_asked": False}
+        case = case.model_copy(update=update)
     reference = f" ({result.reference})" if result.reference else ""
     event = f"Action {result.status.value}{reference}."
     return {"case": dump(case.with_event(event)), "next": "finish", "reply": receipt(result)}
+
+
+async def human_approval(state: TurnState, runtime: Node) -> dict[str, Any]:
+    """A resume event: a decision, the SLA, or a verified code. Code checks it fits the case."""
+    deps = runtime.context
+    case = start_turn(state, deps)
+    event = Resume.from_state(state.get("resume") or {})
+    base = {**FRESH, "resume": None}
+    if not fits(case, event):
+        logger.warning("resume ignored", extra={"event": "resume.ignored", "kind": event.kind})
+        return {**base, "case": dump(case), "next": "finish"}
+    if event.kind in {ResumeKind.APPROVED, ResumeKind.SECURE_INPUT}:
+        return {**base, "case": dump(allow_write_again(case)), "next": "actions"}
+    if event.kind is ResumeKind.LEAD:
+        return {**base, **await ask_lead(deps, case)}
+    text = APPROVAL_REJECTED_TEXT if event.kind is ResumeKind.REJECTED else APPROVAL_EXPIRED_TEXT
+    closed = case.model_copy(update={"pending_action": None, "pending_approval": None})
+    note = f"Approval {event.approval_id} {event.kind.value}."
+    return {**base, "case": dump(closed.with_event(note)), "next": "finish", "reply": text}
+
+
+def allow_write_again(case: CaseState) -> CaseState:
+    """The approval or verified code is what lets the same write run once more.
+
+    The tool guard blocks a repeated call; this clears only the earlier write calls from
+    the ledger. The server-side idempotency key still makes it one refund, not two.
+    """
+    seen = frozenset(key for key in case.seen_calls if key[0] not in WRITE_TOOLS)
+    return case.model_copy(update={"seen_calls": seen})
+
+
+def fits(case: CaseState, event: Resume) -> bool:
+    """An approval event must name the pending approval; a code needs a held action."""
+    if event.kind in APPROVAL_KINDS:
+        return event.approval_id is not None and event.approval_id == case.pending_approval
+    pending = case.pending_action
+    return pending is not None and pending.confirmed and case.pending_approval is None
+
+
+async def ask_lead(deps: GraphDeps, case: CaseState) -> dict[str, Any]:
+    """The SLA passed: a ticket for a lead, once, and the customer is told; still pending."""
+    if case.approval_lead_asked:
+        return {"case": dump(case), "next": "finish"}
+    _, case = await escalate_in_code(deps.port, case, EscalationReason.OTHER)
+    case = case.model_copy(update={"approval_lead_asked": True})
+    text = APPROVAL_LEAD_TEXT.format(ticket=case.ticket_id or "pending")
+    return {"case": dump(case), "next": "finish", "reply": text}
 
 
 async def escalation_node(state: TurnState, runtime: Node) -> dict[str, Any]:
@@ -388,14 +464,18 @@ async def finish(state: TurnState, runtime: Node) -> dict[str, Any]:
             max_chars=deps.max_reply_chars,
         )
         text = check_output(text, context).text
-    case = case.model_copy(
-        update={"transcript": (*case.transcript, Line(speaker=Speaker.ASSISTANT, text=text))}
-    )
+    if text:
+        line = Line(speaker=Speaker.ASSISTANT, text=text)
+        case = case.model_copy(update={"transcript": (*case.transcript, line)})
     return {"case": dump(case), "reply": text}
 
 
 def next_step(state: TurnState) -> str:
     return state["next"]
+
+
+def entry(state: TurnState) -> str:
+    return "human_approval" if state.get("resume") else "intake"
 
 
 def build_graph(
@@ -405,6 +485,7 @@ def build_graph(
     graph = StateGraph(TurnState, context_schema=GraphDeps)
     nodes = {
         "intake": intake,
+        "human_approval": human_approval,
         "router": router_node,
         "support": support_node,
         "handoff": handoff_node,
@@ -415,9 +496,11 @@ def build_graph(
     for name, node in nodes.items():
         graph.add_node(name, node)
     graph.add_node("finish", finish)
-    graph.add_edge(START, "intake")
+    graph.add_conditional_edges(START, entry, {"intake": "intake",
+                                               "human_approval": "human_approval"})  # fmt: skip
     exits = {
         "intake": ["router", "actions", "finish"],
+        "human_approval": ["actions", "finish"],
         "router": ["support", "escalation"],
         "support": ["handoff", "finish", "escalation", "code_escalation"],
         "handoff": ["finish", "support", "escalation"],

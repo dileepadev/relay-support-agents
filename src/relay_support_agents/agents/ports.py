@@ -71,7 +71,7 @@ class EscalationOutcome:
 
 @dataclass(frozen=True)
 class ActionOutcome:
-    """The Actions agent's typed result."""
+    """What the Actions agent says happened. Code trusts the write tool's reply instead."""
 
     result: ActionResult
     cost_usd: Decimal = Decimal(0)
@@ -86,7 +86,9 @@ class EscalationAgent(Protocol):
 
 
 class ActionsAgent(Protocol):
-    async def run(self, run: AgentRun, request: ActionRequest) -> ActionOutcome: ...
+    async def run(
+        self, run: AgentRun, request: ActionRequest, approval_token: str | None
+    ) -> ActionOutcome: ...
 
 
 @dataclass(frozen=True)
