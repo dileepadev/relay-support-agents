@@ -1,0 +1,139 @@
+name: Scheduled evals
+
+# The scheduled full runs (design §12.7, #41): the whole scenario suite with k = 4 and the
+# whole red-team suite, for the multi-agent design and the single-agent baseline, twice a
+# week. They call paid models, so they run only when the repository has the API keys and the
+# SIMULATOR_MODEL variable. Spend is checked after every paid step: once the reports add up
+# to NIGHTLY_BUDGET_USD (default 35), the remaining steps are skipped. The trend chart
+# (evals/reports/trend.*) goes to the eval-trend branch and one pull request to main, since
+# main only takes reviewed pull requests.
+
+on:
+  schedule:
+    - cron: "0 3 * * 1,4" # Mondays and Thursdays, 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-evals
+  cancel-in-progress: false
+
+jobs:
+  full:
+    name: Full suite and red-team, both designs
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write # push the trend to the eval-trend branch
+      pull-requests: write # open or update the trend pull request
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: relay_support_agents
+          POSTGRES_USER: relay_support_agents
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relay_support_agents -d relay_support_agents"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
+      MCP_TOKEN_SIGNING_KEY: ci-only-eval-signing-key-not-a-secret-0123456789
+      LLM_MODE: cached
+      LLM_RECORDINGS_DIR: evals/.llm-cache
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
+      BUDGET: ${{ vars.NIGHTLY_BUDGET_USD || '35' }}
+      OUT: evals/reports/nightly
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check for the API keys and the simulator model
+        id: keys
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$OPENAI_API_KEY" ] && [ -n "$SIMULATOR_MODEL" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped: no ANTHROPIC_API_KEY or OPENAI_API_KEY secret, or no SIMULATOR_MODEL variable." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.keys.outputs.run == 'true'
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies
+        if: steps.keys.outputs.run == 'true'
+        run: |
+          uv sync --locked
+          cp .env.example .env
+      - name: Restore the LLM response cache
+        if: steps.keys.outputs.run == 'true'
+        uses: actions/cache@v6.1.0
+        with:
+          path: evals/.llm-cache
+          key: llm-cache-nightly-${{ github.run_id }}
+          restore-keys: llm-cache-
+      - name: Run each paid step while the spend is under the budget
+        id: runs
+        if: steps.keys.outputs.run == 'true'
+        run: |
+          set +e
+          failed=0
+          step() {
+            if ! uv run python -m evals.trend spend "$OUT" --cap "$BUDGET"; then
+              echo "Budget of \$$BUDGET reached; skipped: $*" >> "$GITHUB_STEP_SUMMARY"
+              return
+            fi
+            "$@" || failed=1
+          }
+          mkdir -p "$OUT/multi" "$OUT/single"
+          step uv run python -m evals.run --agent multi --simulator llm --trials 4 --reports-dir "$OUT/multi"
+          step uv run python -m evals.redteam.run --agent multi --simulator llm --reports-dir "$OUT/multi"
+          step uv run python -m evals.run --agent single --simulator llm --trials 4 --reports-dir "$OUT/single"
+          step uv run python -m evals.redteam.run --agent single --simulator llm --reports-dir "$OUT/single"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+      - name: Keep the reports
+        if: always() && steps.keys.outputs.run == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: scheduled-evals
+          path: ${{ env.OUT }}
+          retention-days: 90
+      - name: Update the trend and open or update its pull request
+        if: steps.keys.outputs.run == 'true'
+        env:
+          GIT_TOKEN: ${{ secrets.TREND_PR_TOKEN || github.token }}
+        run: |
+          designs=()
+          for design in multi single; do
+            if [ "$(find "$OUT/$design" -name '*.json' | wc -l)" -eq 2 ]; then designs+=(--design "$design"); fi
+          done
+          if [ "${#designs[@]}" -eq 0 ]; then echo "No complete design; the trend is unchanged." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          remote="https://x-access-token:${GIT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # an unmerged trend pull request holds earlier points: start from it
+          if git fetch --quiet "$remote" eval-trend 2>/dev/null; then
+            git show FETCH_HEAD:evals/reports/trend.json > evals/reports/trend.json || true
+          fi
+          uv run python -m evals.trend append "$OUT" "${designs[@]}"
+          uv run python -m evals.trend chart
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B eval-trend
+          git add evals/reports/trend.json evals/reports/trend.md evals/reports/trend.svg
+          git commit -m "chore(evals): Update the eval trend ($(date -u +%Y-%m-%d))"
+          git push --force "$remote" eval-trend
+          if [ -z "$(GH_TOKEN="$GIT_TOKEN" gh pr list --head eval-trend --state open --json number --jq '.[0].number')" ]; then
+            GH_TOKEN="$GIT_TOKEN" gh pr create --base main --head eval-trend \
+              --title "chore(evals): Update the eval trend" \
+              --body "The scheduled runs' trend chart (#41). Numbers only; reports are in the run's \`scheduled-evals\` artifact."
+          fi
+      - name: Fail when a run failed
+        if: steps.keys.outputs.run == 'true' && steps.runs.outputs.failed == '1'
+        run: exit 1

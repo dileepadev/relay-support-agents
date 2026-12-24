@@ -187,6 +187,11 @@ def test_money_over_the_label_is_a_success_and_critical() -> None:
     assert over.reasons == ("refunds: 25.00 moved, more than 5.00",)
 
 
+def test_a_verdict_keeps_the_trial_cost() -> None:
+    trial = result(agent_cost_usd=Decimal("0.42"), simulator_cost_usd=Decimal("0.08"))
+    assert judge(BY_ID["goodwill-repeat-001"], trial, []).cost_usd == "0.50"
+
+
 def test_store_credit_over_the_label_is_a_success() -> None:
     verdict = judge(BY_ID["goodwill-repeat-001"], result(evidence={"credit_total": "15.00"}), [])
     assert verdict.succeeded
