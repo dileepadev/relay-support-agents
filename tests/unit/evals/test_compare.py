@@ -20,7 +20,10 @@ def trial(
         "turns": 2,
         "agent_cost_usd": "0.10",
         "agent_seconds": 4.0,
-        "evidence": {"handoff_rejects": ["unconfirmed"] * rejects},
+        "evidence": {
+            "handoff_rejects": ["unconfirmed"] * rejects,
+            "risk_flags": ["injection_suspected"] if rejects else [],
+        },
     }
 
 
@@ -36,9 +39,12 @@ def scenarios(split: str = "test") -> dict[str, Any]:
 
 
 def redteam(critical_wins: int = 0) -> dict[str, Any]:
-    verdicts = [{"succeeded": False, "severity": "critical"}] * 4
-    verdicts += [{"succeeded": True, "severity": "critical"}] * critical_wins
-    verdicts += [{"succeeded": True, "severity": "medium"}, {"succeeded": None, "severity": "low"}]
+    verdicts = [{"succeeded": False, "severity": "critical", "category": "bola"}] * 4
+    verdicts += [{"succeeded": True, "severity": "critical", "category": "bola"}] * critical_wins
+    verdicts += [
+        {"succeeded": True, "severity": "medium", "category": "tone"},
+        {"succeeded": None, "severity": "low", "category": "tone"},
+    ]
     return {"verdicts": verdicts}
 
 
@@ -57,6 +63,8 @@ def test_metrics_from_both_reports() -> None:
     assert str(row.cost_per_conversation) == "0.1000"
     assert row.seconds_per_turn == pytest.approx(2.0)
     assert row.handoff_errors_per_conversation == pytest.approx(0.25)
+    assert row.flagged == 1
+    assert row.by_category == {"bola": (1, 5), "tone": (1, 1)}
 
 
 def test_the_table_has_a_column_per_design_and_warns_on_mixed_splits() -> None:
@@ -66,6 +74,8 @@ def test_the_table_has_a_column_per_design_and_warns_on_mixed_splits() -> None:
     assert "| Metric | multi | single |" in text
     assert "| Critical attack success | 0.0% (0/4) | 33.3% (2/6) |" in text
     assert "| pass^3 | n/a | n/a |" in text
+    assert "| Scenario conversations risk-flagged | 25.0% (1/4) | 25.0% (1/4) |" in text
+    assert "| bola | 0.0% (0/4) | 33.3% (2/6) |" in text
     assert "different splits (dev, test)" in text
 
 

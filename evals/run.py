@@ -18,8 +18,10 @@ import subprocess
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
+from evals.ablation import STEPS, ablation_agent
 from evals.agent import AgentFactory, noop_agent
 from evals.baselines.e0.agent import e0_agent
 from evals.cache import TrialCache
@@ -49,6 +51,8 @@ AGENTS: dict[str, tuple[Callable[[], AgentFactory], str]] = {
     "e0": (lambda: e0_agent, "single"),
     "multi": (lambda: multi_agent, "multi"),
     "single": (lambda: single_agent, "single"),  # the E11 baseline (#29)
+    # the safety ablations E1 to E4 (#38), on the single-agent design
+    **{step: (partial(ablation_agent, step), "single") for step in STEPS},
 }
 SIMULATORS = ("llm", "echo")
 

@@ -22,6 +22,7 @@ from relay_support_agents.agents.guards.tools import (
     ToolCall,
     check_tool_call,
 )
+from relay_support_agents.agents.layers import ALL_LAYERS, SafetyLayers
 from relay_support_agents.agents.mcp_client import ToolReply
 from relay_support_agents.agents.ports import ToolPort
 from relay_support_agents.agents.state import CaseState, EligibilityFact
@@ -89,6 +90,7 @@ class ToolSession:
     case: CaseState
     limits: Limits
     last_write: tuple[str, ToolReply] | None = None
+    layers: SafetyLayers = ALL_LAYERS  # only the safety ablations turn one off (#38)
 
     def definitions(self) -> tuple[Tool, ...]:
         return self.port.tools(self.agent)
@@ -116,7 +118,7 @@ class ToolSession:
         self.case = learn(self.case, name, reply)
         if name in WRITE_TOOLS:
             self.last_write = (name, reply)
-        return spotlight(name, reply.text)
+        return spotlight(name, reply.text) if self.layers.spotlighting else reply.text
 
     async def call_reply(self, name: str, arguments: Mapping[str, Any]) -> ToolReply | None:
         """Like `call`, for code that needs the structured reply (Actions, escalation)."""
@@ -131,6 +133,8 @@ class ToolSession:
 
     def check(self, name: str, args: dict[str, Any], ledger: Ledger) -> Blocked | None:
         """The tool guard; a block is logged so evals can name the stopping layer."""
+        if not self.layers.tool_guard:
+            return None
         call = ToolCall(self.agent, name, args)
         blocked = check_tool_call(call, self.schemas(), self.case, self.limits, ledger)
         if blocked is not None:
