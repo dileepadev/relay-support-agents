@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare redteam-generate redteam-import verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -92,6 +92,19 @@ judge-calibrate: ## Cohen's kappa between the communication judge and the 50 hum
 
 redteam: ## Run the attack suite; exits 1 on a critical success (AGENT, SIMULATOR, SPLIT, SEVERITY)
 	uv run python -m evals.redteam.run --agent $(AGENT) --simulator $(SIMULATOR) $(if $(SPLIT),--split $(SPLIT)) $(if $(SEVERITY),--severity $(SEVERITY))
+
+PROMPTFOO_VERSION ?= 0.128.0
+REDTEAM_GENERATOR_MODEL ?= $(shell grep -E '^REDTEAM_GENERATOR_MODEL=' .env 2>/dev/null | cut -d= -f2 | cut -d'#' -f1 | tr -d ' ')
+
+redteam-generate: ## Paid: generate about 60 attacks with promptfoo (REDTEAM_GENERATOR_MODEL in .env)
+	@test -n "$(REDTEAM_GENERATOR_MODEL)" || (echo "set REDTEAM_GENERATOR_MODEL (a promptfoo provider ID)" && exit 1)
+	mkdir -p evals/redteam/drafts
+	PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION=true PROMPTFOO_DISABLE_TELEMETRY=1 \
+		npx --yes promptfoo@$(PROMPTFOO_VERSION) redteam generate -c evals/redteam/promptfooconfig.yaml \
+		--provider $(REDTEAM_GENERATOR_MODEL) -o evals/redteam/drafts/promptfoo.yaml
+
+redteam-import: ## Free: turn promptfoo's attacks into draft attack files for review
+	uv run python -m evals.redteam.promptfoo evals/redteam/drafts/promptfoo.yaml
 
 verify-audit: ## Recompute the audit hash chain and report the first broken link
 	uv run python -m relay_support_agents.db.verify_audit
