@@ -89,3 +89,9 @@ def test_each_mode_picks_its_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(transport_for(live, Provider.ANTHROPIC), AnthropicTransport)
     assert isinstance(transport_for(live, Provider.OPENAI), OpenAiTransport)
     assert isinstance(transport_for(record, Provider.OPENAI), RecordingTransport)
+
+
+def test_scripted_mode_never_builds_a_provider_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = settings_with(monkeypatch, LLM_MODE="scripted", ANTHROPIC_API_KEY="sk-not-used")
+    with pytest.raises(ValueError, match="scripted"):
+        transport_for(settings, Provider.ANTHROPIC)

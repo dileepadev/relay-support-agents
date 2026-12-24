@@ -7,107 +7,35 @@ flags are written to the trial database as the API's role, as the deployed API d
 graph state is kept in memory: one trial is one process.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from langgraph.checkpoint.memory import InMemorySaver
 
 from evals.agent import AgentReply, AgentSession, ApprovalOutcome, TrialContext
-from evals.sandbox import API_ROLE, TrialDatabase
-from relay_support_agents.agents.actions import ActionsLlmAgent
-from relay_support_agents.agents.budget import Budgets
-from relay_support_agents.agents.contracts import RiskFlag
+from evals.sandbox import API_ROLE
 from relay_support_agents.agents.conversation import Conversation, TurnReply
-from relay_support_agents.agents.escalation import EscalationLlmAgent
-from relay_support_agents.agents.guards.input import InputLimits, PatternScorer
-from relay_support_agents.agents.handoff import HandoffRecord, record_handoff
 from relay_support_agents.agents.metering import UsageMeter
-from relay_support_agents.agents.notices import operator_notices
 from relay_support_agents.agents.orchestrator import GraphDeps, build_graph
-from relay_support_agents.agents.ports import Agents, ChatModel
+from relay_support_agents.agents.ports import ChatModel
 from relay_support_agents.agents.resume import Resume, ResumeKind
 from relay_support_agents.agents.single import single_agents
-from relay_support_agents.agents.support import SupportLlmAgent
-from relay_support_agents.agents.views import HistoryWindow
+from relay_support_agents.agents.wiring import GraphConfig, Team, Who, multi_agents
+from relay_support_agents.agents.wiring import graph_deps as wiring_deps
 from relay_support_agents.config import AgentMode, Settings
-from relay_support_agents.domain.conversations import add_risk_flag
-from relay_support_agents.mcp_server.ratelimit import RateLimiter
+
+__all__ = ["MultiConfig", "graph_deps", "multi_agents", "multi_session", "session_for"]
 
 
-@dataclass(frozen=True)
-class MultiConfig:
-    """The settings the graph needs, so tests can build them without an `.env`."""
-
-    budgets: Budgets
-    input_limits: InputLimits
-    chat_rate_limit: int
-    store_domains: tuple[str, ...]
-    max_reply_chars: int
-    window: HistoryWindow
-    operator_notices: tuple[str, ...] = ()
-
-    @classmethod
-    def from_settings(cls, settings: Settings) -> "MultiConfig":
-        return cls(
-            Budgets.from_settings(settings),
-            InputLimits(settings.max_message_chars, settings.injection_score_threshold),
-            settings.chat_rate_limit_per_minute,
-            settings.store_link_domains,
-            settings.max_reply_chars,
-            HistoryWindow(settings.context_compact_turns, settings.context_compact_tokens),
-            operator_notices(settings),
-        )
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
-
-
-def handoff_writer(database: TrialDatabase) -> Callable[[HandoffRecord], None]:
-    def write(record: HandoffRecord) -> None:
-        with database.connect(API_ROLE) as conn:
-            record_handoff(conn, record, now=now())
-
-    return write
-
-
-def flag_writer(database: TrialDatabase) -> Callable[[str, RiskFlag], None]:
-    def write(conversation_id: str, flag: RiskFlag) -> None:
-        with database.connect(API_ROLE) as conn:
-            add_risk_flag(conn, conversation_id, flag)
-
-    return write
-
-
-def multi_agents(model: ChatModel) -> Agents:
-    return Agents(SupportLlmAgent(model), EscalationLlmAgent(model), ActionsLlmAgent(model))
+MultiConfig = GraphConfig  # the name the eval tests use
 
 
 def graph_deps(
-    context: TrialContext, model: ChatModel, config: MultiConfig, mode: AgentMode
+    context: TrialContext, model: ChatModel, config: GraphConfig, mode: AgentMode
 ) -> GraphDeps:
-    """The graph's dependencies for one trial."""
-    agents = single_agents(model) if mode is AgentMode.SINGLE else multi_agents(model)
-    return GraphDeps(
-        conversation_id=context.conversation_id,
-        customer_id=context.customer_id,
-        model=model,
-        port=context.tools,
-        agents=agents,
-        budgets=config.budgets,
-        input_limits=config.input_limits,
-        limiter=RateLimiter(limit=config.chat_rate_limit),
-        scorer=PatternScorer(),
-        store_domains=config.store_domains,
-        window=config.window,
-        operator_notices=config.operator_notices,
-        max_reply_chars=config.max_reply_chars,
-        record_handoff=handoff_writer(context.database),
-        flag_conversation=flag_writer(context.database),
-        clock=now,
-        agent_mode=mode.value,
-    )
+    """The graph's dependencies for one trial; writes go to the trial's schema."""
+    who = Who(context.conversation_id, context.customer_id, mode)
+    team = Team(model, single_agents(model)) if mode is AgentMode.SINGLE else Team.multi(model)
+    return wiring_deps(who, team, context.tools, config, context.database.connector(API_ROLE))
 
 
 def as_reply(turn: TurnReply) -> AgentReply:

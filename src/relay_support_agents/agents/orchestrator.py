@@ -97,7 +97,7 @@ RESULT_ESCALATION = {
 STILL_PENDING = frozenset({ResultStatus.NEEDS_APPROVAL, ResultStatus.NEEDS_SECURE_INPUT})
 FRESH: dict[str, Any] = {"agents": [], "reply": "", "cost": "0", "notices": [],
                          "asks_confirmation": False, "guard_output": False,
-                         "request": None, "escalation": None}  # fmt: skip
+                         "request": None, "escalation": None, "result": None}  # fmt: skip
 
 
 class TurnState(TypedDict, total=False):
@@ -115,6 +115,7 @@ class TurnState(TypedDict, total=False):
     escalation: str | None
     notices: list[str]
     resume: dict[str, Any] | None
+    result: dict[str, Any] | None  # this turn's ActionResult, for the API's events
 
 
 HandoffSink = Callable[[HandoffRecord], None]
@@ -376,7 +377,8 @@ def after_action(case: CaseState, result: ActionResult) -> dict[str, Any]:
         case = case.model_copy(update=update)
     reference = f" ({result.reference})" if result.reference else ""
     event = f"Action {result.status.value}{reference}."
-    return {"case": dump(case.with_event(event)), "next": "finish", "reply": receipt(result)}
+    return {"case": dump(case.with_event(event)), "next": "finish", "reply": receipt(result),
+            "result": result.model_dump(mode="json")}  # fmt: skip
 
 
 async def human_approval(state: TurnState, runtime: Node) -> dict[str, Any]:

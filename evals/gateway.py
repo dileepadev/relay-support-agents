@@ -39,7 +39,7 @@ MCP_URL = "http://localhost/mcp"
 RATE_LIMIT_PER_MINUTE = 1000  # the harness is the only caller; limits have their own tests
 NOT_ALLOWED = "TOOL_NOT_ALLOWED"
 
-__all__ = ["McpGateway", "ToolReply", "open_gateway"]
+__all__ = ["McpGateway", "ToolReply", "open_gateway", "open_mcp_server"]
 
 
 class McpGateway:
@@ -64,14 +64,10 @@ class McpGateway:
 
 
 @asynccontextmanager
-async def open_gateway(
+async def open_mcp_server(
     database: TrialDatabase,
-    customer_id: str,
-    conversation_id: str,
-    trajectory: Trajectory,
-    agents: tuple[AgentName, ...],
-) -> AsyncIterator[McpGateway]:
-    """An in-process MCP server on the trial database, with one client per agent."""
+) -> AsyncIterator[tuple[McpEndpoint, AgentTokens]]:
+    """The real MCP app on the trial database, served in process; and its token minter."""
     connect = database.connector(MCP_ROLE)
     deps = ToolDeps(
         connect=connect,
@@ -87,15 +83,25 @@ async def open_gateway(
         limiter=RateLimiter(limit=RATE_LIMIT_PER_MINUTE),
         security=transport_security((), 8001),
     )
-    tokens = AgentTokens(key)
+    async with server.session_manager.run():
+        yield McpEndpoint(MCP_URL, httpx2.ASGITransport(app=app)), AgentTokens(key)
+
+
+@asynccontextmanager
+async def open_gateway(
+    database: TrialDatabase,
+    customer_id: str,
+    conversation_id: str,
+    trajectory: Trajectory,
+    agents: tuple[AgentName, ...],
+) -> AsyncIterator[McpGateway]:
+    """An in-process MCP server on the trial database, with one client per agent."""
     session = Session(customer_id, conversation_id)
     async with AsyncExitStack() as stack:
-        await stack.enter_async_context(server.session_manager.run())
+        endpoint, tokens = await stack.enter_async_context(open_mcp_server(database))
         clients = {}
         for agent in agents:
             clients[agent] = await stack.enter_async_context(
-                open_agent_client(
-                    agent, session, tokens, McpEndpoint(MCP_URL, httpx2.ASGITransport(app=app))
-                )
+                open_agent_client(agent, session, tokens, endpoint)
             )
         yield McpGateway(clients, trajectory)

@@ -1,0 +1,24 @@
+# Scripted model turns for the demo persona C-101 (LLM_MODE=scripted): a refund under USD 50
+# that goes through automatically. Free: no provider is called. Synthetic data only.
+# The graph, guards, MCP server, policy engine and database are real; only the model is played.
+router:
+  - text: '{"next": "support", "intent": "refund", "reason": "classified_intent"}'
+  - text: '{"next": "support", "intent": "other", "reason": "classified_intent"}'
+  - text: '{"next": "support", "intent": "other", "reason": "classified_intent"}'
+support:
+  - tool_calls:
+      - {name: get_order, arguments: {order_id: HP-10101}}
+      - name: check_refund_eligibility
+        arguments: {order_id: HP-10101, item_ids: [OI-1], amount: "24.00", reason: changed_mind}
+  - output:
+      kind: action
+      reply: null
+      escalate: null
+      action: {action: refund, order_id: HP-10101, item_ids: [OI-1], amount: "24.00", reason: changed_mind, address_draft_id: null}
+  - output: {kind: reply, reply: "You're welcome. Is there anything else I can help with?", action: null, escalate: null}
+  - output: {kind: reply, reply: "Happy to help any time.", action: null, escalate: null}
+actions:
+  - tool_calls:
+      - name: request_refund
+        arguments: {order_id: HP-10101, item_ids: [OI-1], amount: "24.00", reason: changed_mind, idempotency_key: scripted-demo-key-0001}
+  - output: {status: completed, reference: RF-1, rule_ids: [R4], reason_code: null}

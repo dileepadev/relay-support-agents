@@ -5,6 +5,7 @@ the approval SLA, a verified one-time code). An approval token goes in through t
 runtime context for that run only, so it is never written to a checkpoint.
 """
 
+import json
 import logging
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
@@ -14,6 +15,7 @@ import anyio
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
+from relay_support_agents.agents.contracts import ActionResult
 from relay_support_agents.agents.metering import TurnUsage, UsageMeter
 from relay_support_agents.agents.orchestrator import (
     GraphDeps,
@@ -23,7 +25,7 @@ from relay_support_agents.agents.orchestrator import (
     dump,
 )
 from relay_support_agents.agents.resume import Resume
-from relay_support_agents.agents.state import Line, Speaker
+from relay_support_agents.agents.state import CaseState, Line, Speaker
 from relay_support_agents.config import AgentMode
 from relay_support_agents.mcp_server.services.tickets import EscalationReason
 
@@ -39,6 +41,7 @@ class TurnReply:
     asks_confirmation: bool
     cost_usd: Decimal
     usage: TurnUsage = field(default_factory=dict)
+    result: ActionResult | None = None  # the action this turn ran, if any
 
 
 class Conversation:
@@ -77,6 +80,9 @@ class Conversation:
             asks_confirmation=bool(state.get("asks_confirmation")),
             cost_usd=Decimal(state.get("cost", "0")),
             usage=self.log_usage(),
+            result=ActionResult.model_validate_json(json.dumps(state["result"]))
+            if state.get("result")
+            else None,
         )
 
     def log_usage(self) -> TurnUsage:
@@ -97,11 +103,25 @@ class Conversation:
             )
         return usage
 
+    async def case(self) -> CaseState | None:
+        """The conversation's case as last checkpointed; None before the first turn."""
+        snapshot = await self.graph.aget_state(self.config)
+        values = cast(TurnState, snapshot.values)
+        return case_of(values) if values.get("case") else None
+
+    async def hand_off(self) -> TurnReply:
+        """The customer pressed "Talk to a human": a ticket in code, no model involved."""
+        return await self.ticket_in_code(EscalationReason.HUMAN_REQUESTED)
+
     async def timed_out(self) -> TurnReply:
         logger.warning("turn timed out", extra={"event": "turn.timeout"})
-        snapshot = await self.graph.aget_state(self.config)
-        case = case_of(cast(TurnState, snapshot.values))
-        text, case = await code_ticket(self.deps, case, EscalationReason.BUDGET_EXHAUSTED)
+        return await self.ticket_in_code(EscalationReason.BUDGET_EXHAUSTED)
+
+    async def ticket_in_code(self, reason: EscalationReason) -> TurnReply:
+        case = await self.case() or CaseState(
+            conversation_id=self.deps.conversation_id, customer_id=self.deps.customer_id
+        )
+        text, case = await code_ticket(self.deps, case, reason)
         line = Line(speaker=Speaker.ASSISTANT, text=text)
         case = case.model_copy(update={"transcript": (*case.transcript, line)})
         await self.graph.aupdate_state(

@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router verify-audit run
+.PHONY: api staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -41,6 +41,12 @@ seed: ## Migrate, then rebuild the synthetic store (same data on every run)
 mcp: ## Run the MCP server locally on MCP_URL
 	uv run python -m relay_support_agents.mcp_server
 
+api: ## Run the agent API locally on API_URL (needs the MCP server: make mcp)
+	uv run python -m relay_support_agents.api
+
+staff-password: ## Hash a staff password for STAFF_ACCOUNTS (reads it from stdin)
+	@uv run python -m relay_support_agents.api.sessions
+
 dev-token: ## Print a 5-minute MCP token: make dev-token CUSTOMER=C-104 AGENT=support
 	@uv run python -m relay_support_agents.mcp_server.dev_tokens $(CUSTOMER) $(AGENT)
 
@@ -61,6 +67,3 @@ verify-audit: ## Recompute the audit hash chain and report the first broken link
 
 pin-tools: ## Re-pin each agent's tool definitions after a deliberate tool change
 	uv run python -m relay_support_agents.agents.pinning --write
-
-run: ## stub: run the agent API locally (#28)
-	@echo "make run: not implemented yet; lands with #28" >&2
