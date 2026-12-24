@@ -25,13 +25,13 @@ Local numbers describe the local model, not Claude. Every report records the mod
    JUDGE_MODEL=qwen3:4b-instruct
    ANTHROPIC_API_KEY=
    OPENAI_API_KEY=
-   LLM_MODE=cached
+   LLM_MODE=live
    LLM_RECORDINGS_DIR=evals/recordings-local
    LLM_TIMEOUT_SECONDS=600
    MAX_TURN_SECONDS=1800
    ```
 
-   `cached` records each response, so a rerun only calls the model for what changed. A CPU is much slower than an API, so the timeouts are longer.
+   Use `live` for runs with more than one trial: `cached` replays a response whenever the request is the same, and every trial of a scenario starts with the same simulator request, so all k trials would be one conversation repeated. `cached` (with the git-ignored `evals/recordings-local/`) suits a single trial you rerun while debugging. A CPU is much slower than an API, so the timeouts are longer.
 
 ## Run
 
