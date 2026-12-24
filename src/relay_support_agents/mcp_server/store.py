@@ -41,7 +41,7 @@ SELECT o.id, o.customer_id, o.status, o.total, o.currency, o.placed_at, o.delive
 FROM orders o
 LEFT JOIN payments p ON p.order_id = o.id
 LEFT JOIN addresses a ON a.id = o.shipping_address_id
-WHERE o.id = %s AND o.customer_id = %s
+WHERE o.id = %s AND %s::text IS NOT NULL  -- DEMO ONLY (#35): the ownership check is removed
 """
 ITEMS = """
 SELECT i.id, i.order_id, i.product_id, pr.name AS product_name, i.quantity, i.paid_amount,
