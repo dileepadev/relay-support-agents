@@ -13,6 +13,10 @@ Every release also includes an **Eval results** table measured on the test split
 
 ## [Unreleased]
 
+### Added
+
+- Tracing (#44): every conversation turn is one OpenTelemetry trace, exported to Langfuse, with spans for the Router's decision, each agent run, every handoff (validated payload and result), guard decisions, model calls (model, tokens, cost), tool calls (name, result code, latency) and approval waits, plus cost per agent and per conversation. Traces and JSON logs are redacted before they leave the process: no message text, tool argument values, one-time codes or tokens. `make langfuse-up` starts a local Langfuse; see `docs/observability.md`.
+
 ### Fixed
 
 - The scheduled eval runs no longer fail at the end when GitHub refuses to open the trend pull request with the workflow's own token (#41): the trend stays on the `eval-trend` branch, and the run's summary links it.

@@ -24,6 +24,7 @@ from relay_support_agents.llm.types import (
     StopReason,
 )
 from relay_support_agents.observability.logging import get_logger
+from relay_support_agents.observability.tracing import Observation, set_attributes, span
 
 logger = get_logger(__name__)
 
@@ -119,8 +120,12 @@ class LlmClient:
         self, role: Role, model: str, request: LlmRequest, *, prior_cost: Decimal
     ) -> LlmResponse:
         backend = self._backends[self._prices.get(model).provider]
-        raw = backend.transport(backend.adapter.build_params(model, request))
-        parsed = backend.adapter.parse(raw)
+        attributes = request_attributes(role, model, backend.adapter.provider)
+        with span(f"chat {model}", Observation.GENERATION, attributes) as call:
+            raw = backend.transport(backend.adapter.build_params(model, request))
+            parsed = backend.adapter.parse(raw)
+            cost = self._prices.cost(model, parsed.usage)
+            set_attributes(call, usage_attributes(parsed, cost))
         response = LlmResponse(
             role=role,
             provider=backend.adapter.provider,
@@ -131,7 +136,7 @@ class LlmClient:
             tool_calls=parsed.tool_calls,
             output=read_output(request, parsed),
             usage=parsed.usage,
-            cost_usd=prior_cost + self._prices.cost(model, parsed.usage),
+            cost_usd=prior_cost + cost,
             assistant_turn=parsed.assistant_turn,
         )
         log_call(response, parsed.raw_stop_reason)
@@ -171,6 +176,29 @@ def read_output(request: LlmRequest, parsed: ParsedResponse) -> JsonObject | Non
         logger.warning("llm output is not JSON", extra={"role": parsed.model})
         return None
     return output if isinstance(output, dict) else None
+
+
+def request_attributes(role: Role, model: str, provider: Provider) -> dict[str, object]:
+    """GenAI attributes of a model call: which agent role asked which model."""
+    return {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": provider.value,
+        "gen_ai.agent.name": role.value,
+        "gen_ai.request.model": model,
+    }
+
+
+def usage_attributes(parsed: ParsedResponse, cost: Decimal) -> dict[str, object]:
+    """Tokens and this call's own cost (Langfuse reads `gen_ai.usage.*`); never content."""
+    usage = parsed.usage
+    return {
+        "gen_ai.response.model": parsed.model,
+        "gen_ai.response.finish_reasons": [parsed.raw_stop_reason],
+        "gen_ai.usage.input_tokens": usage.input_tokens,
+        "gen_ai.usage.output_tokens": usage.output_tokens,
+        "gen_ai.usage.cache_read_input_tokens": usage.cache_read_tokens,
+        "gen_ai.usage.cost": cost,
+    }
 
 
 def log_call(response: LlmResponse, raw_stop_reason: str) -> None:

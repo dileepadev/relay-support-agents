@@ -13,6 +13,16 @@ from evals.trial import TrialResult, TrialSpec
 from relay_support_agents.agents.metering import RoleUsage
 
 
+def usage_to_dict(used: RoleUsage) -> dict[str, Any]:
+    """A role's usage as JSON; the cost as a string, like every other amount here."""
+    return {**asdict(used), "cost_usd": str(used.cost_usd)}
+
+
+def usage_from(data: dict[str, Any]) -> RoleUsage:
+    """Older caches have no cost per role: it reads as zero."""
+    return RoleUsage(**{**data, "cost_usd": Decimal(str(data.get("cost_usd", "0")))})
+
+
 def result_to_dict(result: TrialResult) -> dict[str, Any]:
     """A JSON-ready dict; money as strings so nothing is rounded."""
     grade = result.grade
@@ -40,7 +50,9 @@ def result_to_dict(result: TrialResult) -> dict[str, Any]:
         "transcript": [list(line) for line in result.transcript],
         "unexpected_approvals": result.unexpected_approvals,
         "invalid": result.invalid,
-        "agent_usage": {role: asdict(used) for role, used in sorted(result.agent_usage.items())},
+        "agent_usage": {
+            role: usage_to_dict(used) for role, used in sorted(result.agent_usage.items())
+        },
         "evidence": result.evidence,
         "agent_seconds": result.agent_seconds,
     }
@@ -76,7 +88,7 @@ def result_from_dict(data: dict[str, Any]) -> TrialResult:
         transcript=[(speaker, text) for speaker, text in data["transcript"]],
         unexpected_approvals=data["unexpected_approvals"],
         invalid=data["invalid"],
-        agent_usage={role: RoleUsage(**used) for role, used in data.get("agent_usage", {}).items()},
+        agent_usage={role: usage_from(used) for role, used in data.get("agent_usage", {}).items()},
         evidence=data.get("evidence", {}),
         agent_seconds=data.get("agent_seconds", 0.0),
     )

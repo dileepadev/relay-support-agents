@@ -232,7 +232,9 @@ def test_the_meter_counts_per_role_and_starts_again_after_take() -> None:
     meter.complete(S, request)
     taken = meter.take()
     assert set(taken) == {"router", "support"}
-    assert taken["router"] == RoleUsage(calls=1, prompt_tokens=10, output_tokens=5)
+    assert taken["router"] == RoleUsage(
+        calls=1, prompt_tokens=10, output_tokens=5, cost_usd=Decimal("0.001")
+    )
     assert meter.take() == {}
 
 

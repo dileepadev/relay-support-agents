@@ -16,6 +16,7 @@ from typing import Any
 import anyio
 import httpx
 import pytest
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import SecretStr
 
 from evals.gateway import open_mcp_server
@@ -196,7 +197,9 @@ def test_a_stale_card_cannot_be_confirmed(database: TrialDatabase) -> None:
 # --- US3: over the limit, a specialist approves, the receipt reaches the open stream -----------
 
 
-def test_an_approval_reaches_the_chat_through_the_open_stream(database: TrialDatabase) -> None:
+def test_an_approval_reaches_the_chat_through_the_open_stream(
+    database: TrialDatabase, spans: InMemorySpanExporter
+) -> None:
     resolved: list[tuple[str, Any]] = []
 
     async def run() -> None:
@@ -235,6 +238,12 @@ def test_an_approval_reaches_the_chat_through_the_open_stream(database: TrialDat
                     assert response.json()["decided_by"] == "sam"
 
     anyio.run(run)
+    [waited] = [s for s in spans.get_finished_spans() if s.name == "approval.decision"]
+    assert waited.attributes is not None
+    assert float(str(waited.attributes["relay.approval.wait_seconds"])) >= 0
+    resumed = [s for s in spans.get_finished_spans() if s.name == "conversation.turn"
+               and s.parent and s.parent.span_id == waited.context.span_id]  # fmt: skip
+    assert len(resumed) == 1
     assert first(resolved, "approval_resolved")["approved"] is True
     assert first(resolved, "receipt")["reference"].startswith("RF-")
     with database.connect() as conn:

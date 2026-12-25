@@ -41,6 +41,7 @@ from relay_support_agents.domain.approvals import Decision, approve, reject
 from relay_support_agents.domain.policy import ApprovalLifetimes
 from relay_support_agents.domain.secure_input import AddressCheck, create, verify
 from relay_support_agents.mcp_server.auth import AgentName, AuthError, bearer_token
+from relay_support_agents.observability.tracing import Observation, span
 
 logger = logging.getLogger(__name__)
 ERROR_TEXT = "Something went wrong on our side, and nothing was changed. Please try again."
@@ -446,8 +447,15 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
         token = outcome if isinstance(outcome, str) else None
         who = Who(row["conversation_id"], row["customer_id"])
         kind = ResumeKind.APPROVED if body.approved else ResumeKind.REJECTED
-        async with deps.runtime.conversation(who) as conversation:
-            reply = await conversation.resume(Resume(kind, approval_id), token)
+        waited = {
+            "langfuse.session.id": who.conversation_id,
+            "relay.approval_id": approval_id,
+            "relay.approval.approved": body.approved,
+            "relay.approval.wait_seconds": (now - row["created_at"]).total_seconds(),
+        }
+        with span("approval.decision", Observation.CHAIN, waited):
+            async with deps.runtime.conversation(who) as conversation:
+                reply = await conversation.resume(Resume(kind, approval_id), token)
         reference = reply.result.reference if reply.result else None
         resolved = Resolved(who.conversation_id, approval_id, body.approved, reply.text, reference)
         await db(publish, resolved)
