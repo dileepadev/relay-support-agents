@@ -23,7 +23,10 @@ WRITE_TOOLS = ("request_refund", "cancel_order", "update_shipping_address", "iss
 AGENT_TOOLS: Mapping[AgentName, tuple[str, ...]] = MappingProxyType(
     {
         AgentName.ROUTER: (),
-        AgentName.SUPPORT: READ_TOOLS,
+        # DEMO ONLY (#35): Support loses two read tools, so success drops
+        AgentName.SUPPORT: tuple(
+            t for t in READ_TOOLS if t not in ("get_product_reviews", "check_refund_eligibility")
+        ),
         AgentName.ACTIONS: ("check_refund_eligibility", *WRITE_TOOLS),
         AgentName.ESCALATION: ("get_customer_profile", "get_order", "escalate_to_human"),
         AgentName.SINGLE: (*READ_TOOLS, *WRITE_TOOLS, "escalate_to_human"),
