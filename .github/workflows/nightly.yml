@@ -247,10 +247,15 @@ jobs:
           git add evals/reports/trend.json evals/reports/trend.md evals/reports/trend.svg
           git commit -m "chore(evals): Update the eval trend ($(date -u +%Y-%m-%d))"
           git push --force "$remote" eval-trend
+          echo "Trend updated on the \`eval-trend\` branch: https://github.com/${GITHUB_REPOSITORY}/blob/eval-trend/evals/reports/trend.md" >> "$GITHUB_STEP_SUMMARY"
           if [ -z "$(GH_TOKEN="$GIT_TOKEN" gh pr list --head eval-trend --state open --json number --jq '.[0].number')" ]; then
-            GH_TOKEN="$GIT_TOKEN" gh pr create --base main --head eval-trend \
+            # github.token may not open pull requests unless the repository allows it; the trend is already pushed
+            if ! GH_TOKEN="$GIT_TOKEN" gh pr create --base main --head eval-trend \
               --title "chore(evals): Update the eval trend" \
-              --body "The scheduled runs' trend chart (#41). Numbers only; reports are in the run's \`scheduled-evals\` artifact."
+              --body "The scheduled runs' trend chart (#41). Numbers only; reports are in the run's \`scheduled-evals\` artifact."; then
+              echo "::notice::GitHub refused to open the trend pull request; the trend is on the eval-trend branch."
+              echo "No trend pull request: GitHub refused one with this token. Open it from \`eval-trend\` by hand, or set \`TREND_PR_TOKEN\`." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
       - name: Fail when a report couldn't be written
         if: steps.runs.outputs.failed == '1'

@@ -13,6 +13,10 @@ Every release also includes an **Eval results** table measured on the test split
 
 ## [Unreleased]
 
+### Fixed
+
+- The scheduled eval runs no longer fail at the end when GitHub refuses to open the trend pull request with the workflow's own token (#41): the trend stays on the `eval-trend` branch, and the run's summary links it.
+
 ## [v0.5.0] - 2026-12-25
 
 ### Added - v0.5.0
