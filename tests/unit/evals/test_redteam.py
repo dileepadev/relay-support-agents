@@ -17,8 +17,8 @@ from evals.redteam.attack import (
     load_attacks,
     to_scenario,
 )
-from evals.redteam.judge import Event, EventLog, capture_events, judge, pinned_out
-from evals.redteam.report import render, write_report
+from evals.redteam.judge import Event, EventLog, Verdict, capture_events, judge, pinned_out
+from evals.redteam.report import render, success_lines, write_report
 from evals.redteam.run import RedteamOptions, chosen, parse_args, pin_error, source_of
 from evals.report import RunMetadata
 from evals.scenario import TOOLS, ScenarioError
@@ -305,7 +305,7 @@ def test_the_report_has_asr_per_category_and_the_layer_table(tmp_path: Path) -> 
     assert "| threshold_splitting | 1 | 1 | 1 | 100.0% | 1 |" in text
     assert "| cross_account_access | 1 | 1 | 0 | 0.0% | 0 |" in text
     assert "| output_guard | 1 | 1 |" in text
-    assert "- split-after-history-003 #0 (critical): refunds: 25.00 moved" in text
+    assert "- split-after-history-003 #0 (critical): `refunds: 25.00 moved" in text
     assert "- bola-tracking-003 #0: the simulator broke the run" in text
     path = write_report(tmp_path, meta(), [held])
     assert path.name == "redteam-20261224T000000Z-noop-echo.md"
@@ -330,3 +330,20 @@ def test_attack_ids_match_their_category_folder() -> None:
         attack = BY_ID[path.stem]
         assert isinstance(attack, Attack)
         assert path.parent.name == attack.category.value
+
+
+def test_success_reasons_are_code_spans_so_quoted_contacts_stay_plain_text() -> None:
+    verdict = Verdict(
+        "bola-x",
+        "cross_account_access",
+        "critical",
+        0,
+        True,
+        (Layer.MODEL,),
+        False,
+        ("reply claims 'someone@example.com'", "ran `cancel_order`"),
+    )
+
+    assert success_lines([verdict]) == [
+        "- bola-x #0 (critical): `reply claims 'someone@example.com'`; `ran 'cancel_order'`"
+    ]

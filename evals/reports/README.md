@@ -63,3 +63,5 @@ make eval-compare DESIGNS="--design E0 [e0 run].json [e0 red-team].json --design
 ```
 
 The table has the attack success per category and two costs of each layer: the drop in success between neighboring steps, and the share of benign scenario conversations that got a risk flag (the risk flag's false positives). With spotlighting off, the system prompt still carries the spotlighting rule, so every step uses the same prompt; only the `<tool_data>` wrapper goes.
+
+The first ablation run, on the local model with k = 1, and its conclusions are in [`docs/experiments.md`](../../docs/experiments.md#safety-ablations-e0-to-e4-38).
