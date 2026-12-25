@@ -14,6 +14,10 @@
 | [docs/engineering-standards.md](docs/engineering-standards.md) | Repository, code, LLM, eval, observability and security standards, plus the definition of done |
 | [AGENTS.md](AGENTS.md) | Rules and workflow for coding agents (also loaded by `CLAUDE.md`) |
 
+## Load test
+
+On one laptop, with the model mocked (scripted, $0), the agent API handled 100 concurrent conversations for 2 minutes with no failed turns: 992 turns, 0.00% failed. One API process tops out at about 8 turns per second, so at that load a turn took 10.7 s at p50 and 11.6 s at p95, almost all of it queueing. With 25 concurrent conversations it was 1.4 s and 2.6 s. Details, resource use and how to run it: [docs/load-test.md](docs/load-test.md).
+
 ## Contributing
 
 Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and follow the [branch](BRANCH_NAMING_GUIDELINES.md), [commit](COMMIT_MESSAGE_GUIDELINES.md) and [pull request](PULL_REQUEST_GUIDELINES.md) guidelines. Report a wrong action, a misstated policy or a bad handoff with the **Agent Behavior** issue template, and security issues privately as described in [SECURITY.md](SECURITY.md). Releases follow [VERSIONING.md](VERSIONING.md) and are recorded in [CHANGELOG.md](CHANGELOG.md). This project follows the [Code of Conduct](CODE_OF_CONDUCT.md) and is released under the [MIT License](LICENSE).
