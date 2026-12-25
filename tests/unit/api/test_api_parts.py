@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import httpx2
 import pytest
 from pydantic import SecretStr
 
@@ -13,6 +14,7 @@ from relay_support_agents.agents.state import CaseState, PendingAction
 from relay_support_agents.api.activity import describe
 from relay_support_agents.api.events import Before, action_id, card, tokens, turn_events
 from relay_support_agents.api.notify import Resolved, parse
+from relay_support_agents.api.runtime import mcp_unreachable
 from relay_support_agents.api.sessions import (
     Kind,
     Principal,
@@ -164,3 +166,16 @@ def test_a_script_that_runs_out_fails_like_a_provider() -> None:
 @pytest.mark.parametrize("persona", ["C-101", "C-104"])
 def test_every_demo_script_parses(persona: str) -> None:
     assert load_script(SCRIPTS / f"{persona}.yaml")
+
+
+def test_an_mcp_outage_is_told_apart_from_other_failures() -> None:
+    request = httpx2.Request("POST", "http://mcp/mcp")
+    refused = httpx2.ConnectError("connection refused", request=request)
+    wrapped = RuntimeError("tool call failed")
+    wrapped.__cause__ = refused
+
+    assert mcp_unreachable(refused)
+    assert mcp_unreachable(BaseExceptionGroup("task group", [refused]))
+    assert mcp_unreachable(wrapped)
+    assert not mcp_unreachable(ValueError("a bug"))
+    assert not mcp_unreachable(ExceptionGroup("task group", [ValueError("a bug")]))

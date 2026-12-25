@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Any, cast
 
 import anyio
+import httpx2
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
@@ -40,6 +41,15 @@ Activity = Callable[[AgentName, str], Awaitable[None]]
 Graph = CompiledStateGraph[TurnState, GraphDeps, TurnState, TurnState]
 API_AGENTS = (AgentName.SUPPORT, AgentName.ACTIONS, AgentName.ESCALATION)
 NOT_ALLOWED = "TOOL_NOT_ALLOWED"
+
+
+def mcp_unreachable(error: BaseException) -> bool:
+    """Whether a turn failed because the MCP server couldn't be reached (#55)."""
+    if isinstance(error, httpx2.TransportError):
+        return True
+    if isinstance(error, BaseExceptionGroup):
+        return any(mcp_unreachable(inner) for inner in error.exceptions)
+    return isinstance(error.__cause__, httpx2.TransportError)
 
 
 async def no_activity(agent: AgentName, tool: str) -> None:
