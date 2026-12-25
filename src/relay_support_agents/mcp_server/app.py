@@ -97,11 +97,15 @@ async def respond(send: Send, status: int, code: str) -> None:
     await send({"type": "http.response.body", "body": body})
 
 
-def transport_security(allowed_origins: tuple[str, ...], port: int) -> TransportSecuritySettings:
-    """Only local hosts, and only the listed browser origins (none by default)."""
+def transport_security(
+    allowed_origins: tuple[str, ...], port: int, extra_hosts: tuple[str, ...] = ()
+) -> TransportSecuritySettings:
+    """Local hosts plus `extra_hosts` (such as an internal service name), with and without
+    the port, and only the listed browser origins (none by default)."""
+    hosts = (*LOCAL_HOSTS, *extra_hosts)
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=[*LOCAL_HOSTS, *(f"{host}:{port}" for host in LOCAL_HOSTS)],
+        allowed_hosts=[*hosts, *(f"{host}:{port}" for host in hosts)],
         allowed_origins=list(allowed_origins),
     )
 

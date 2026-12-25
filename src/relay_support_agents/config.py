@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     mcp_token_signing_key: SecretStr | None = None
     mcp_rate_limit_per_minute: PositiveInt
     mcp_allowed_origins: tuple[str, ...] = ()
+    # Host names the MCP server answers to besides localhost: its internal name in ECS.
+    mcp_allowed_hosts: tuple[str, ...] = ()
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     ollama_base_url: str = "http://localhost:11434/v1"

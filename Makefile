@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security alarm-metrics tf-check tf-lock
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -141,6 +141,9 @@ verify-audit: ## Recompute the audit hash chain and report the first broken link
 retention: ## Delete transcripts after 30 days and audit rows after a year (owner role)
 	uv run python -m relay_support_agents.db.retention
 
+alarm-metrics: ## Log the CloudWatch alarm numbers once (in AWS a task does it every 5 min)
+	uv run python -m relay_support_agents.observability.alarm_metrics
+
 pin-tools: ## Re-pin each agent's tool definitions after a deliberate tool change
 	uv run python -m relay_support_agents.agents.pinning --write
 
@@ -200,3 +203,28 @@ sbom-image: image
 		> $(SCAN_DIR)/relay-support-agents-$(SBOM_VERSION)-image.cdx.json
 
 security: audit-deps scan-secrets scan-image scan-iac ## Run every security scan CI runs (needs Docker)
+
+# Terraform (#47), run from a pinned image. These checks need no AWS account.
+TF_DIR := infra/terraform
+TF_STACKS := bootstrap envs/demo
+TERRAFORM_IMAGE := hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
+# The whole repository is mounted: envs/demo reads .env.example for the app's defaults.
+TERRAFORM := docker run --rm $(AS_ME) -e HOME=/tmp -e TF_PLUGIN_CACHE_DIR=/repo/$(TF_DIR)/.cache/plugins \
+	-v "$(CURDIR):/repo" -w /repo/$(TF_DIR) $(TERRAFORM_IMAGE)
+
+tf-check: ## Check the Terraform offline: format, then init, validate and test each stack
+	@mkdir -p $(TF_DIR)/.cache/plugins
+	$(TERRAFORM) fmt -check -recursive -diff
+	for stack in $(TF_STACKS); do \
+		$(TERRAFORM) -chdir=$$stack init -backend=false -input=false -lockfile=readonly && \
+		$(TERRAFORM) -chdir=$$stack validate && \
+		if [ -d $(TF_DIR)/$$stack/tests ]; then $(TERRAFORM) -chdir=$$stack test; fi || exit 1; \
+	done
+
+tf-lock: ## Refresh the provider lock files after changing a provider version
+	@mkdir -p $(TF_DIR)/.cache/plugins
+	for stack in $(TF_STACKS); do \
+		$(TERRAFORM) -chdir=$$stack init -backend=false -input=false && \
+		$(TERRAFORM) -chdir=$$stack providers lock -platform=linux_amd64 -platform=linux_arm64 \
+			-platform=darwin_amd64 -platform=darwin_arm64 -platform=windows_amd64 || exit 1; \
+	done

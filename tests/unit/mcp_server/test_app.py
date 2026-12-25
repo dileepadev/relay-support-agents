@@ -165,6 +165,30 @@ def test_foreign_origins_are_refused(client: TestClient) -> None:
     assert response.status_code == 403
 
 
+def test_only_local_hosts_are_answered_by_default(client: TestClient) -> None:
+    response = call(client, "read_probe", support_token(), Host="mcp.relay.internal:8001")
+
+    assert response.status_code == 421
+
+
+@pytest.mark.parametrize("host", ["mcp.relay.internal:8001", "mcp.relay.internal"])
+def test_a_listed_host_is_answered(audit: list[AuditEntry], host: str) -> None:
+    server = build_server()
+    add_test_tools(server, audit)
+    app = build_app(
+        server,
+        verifier=TokenVerifier(KEY),
+        limiter=RateLimiter(limit=3),
+        security=transport_security((), 8001, ("mcp.relay.internal",)),
+        clock=lambda: NOW,
+    )
+    with TestClient(app, base_url="http://localhost") as listed:
+        response = call(listed, "read_probe", support_token(), Host=host)
+
+    assert response.status_code == 200
+    assert structured(response) == {"code": "OK", "customer_id": "C-104"}
+
+
 @pytest.mark.anyio
 async def test_the_token_is_removed_before_the_mcp_app_runs() -> None:
     seen: list[list[tuple[bytes, bytes]]] = []

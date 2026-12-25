@@ -28,5 +28,15 @@ evals/redteam/drafts/
 # Load test output (make load-test)
 tests/load/results/
 
-# Security scan output (make security, make sbom)
+# Security scan output (make security, make sbom) and Terraform's plugin cache
 .cache/
+
+# Terraform: state, local settings and secrets stay out of git; lock files are committed
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+*.tfvars
+!*.tfvars.example
+backend.hcl
+crash.log
