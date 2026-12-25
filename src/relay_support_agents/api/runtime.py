@@ -8,8 +8,10 @@ is checkpointed in Postgres. Tool activity is reported as it happens, for the SS
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any, cast
 
+import anyio
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from mcp_types import Tool
@@ -29,6 +31,7 @@ from relay_support_agents.agents.ports import ChatModel
 from relay_support_agents.agents.state import CaseState
 from relay_support_agents.agents.tokens import AgentTokens
 from relay_support_agents.agents.wiring import Connect, GraphConfig, Team, Who, graph_deps
+from relay_support_agents.api.switches import SwitchCache, effective
 from relay_support_agents.llm.scripted import ScriptedChatModel
 from relay_support_agents.mcp_server.auth import AgentName
 
@@ -88,6 +91,16 @@ class Runtime:
     tokens: AgentTokens
     connect: Connect
     models: ModelSource
+    switches: SwitchCache | None = None
+    daily_budget_usd: Decimal | None = None
+
+    async def turn_config(self) -> GraphConfig:
+        """The settings with the database switches and the budget cap on top (cached 10 s)."""
+        if self.switches is None or self.daily_budget_usd is None:
+            return self.config
+        state = await anyio.to_thread.run_sync(self.switches.current)
+        now = effective(state, self.daily_budget_usd)
+        return self.config.with_switches(now.agent_enabled, now.write_tools_enabled, now.agents_off)
 
     async def case(self, who: Who) -> CaseState | None:
         """The checkpointed case, without opening any MCP client."""
@@ -112,6 +125,7 @@ class Runtime:
     ) -> AsyncIterator[Conversation]:
         """A conversation with its agents' MCP clients open for this request."""
         session = Session(who.customer_id, who.conversation_id)
+        config = await self.turn_config()
         async with AsyncExitStack() as stack:
             clients = {
                 agent: await stack.enter_async_context(
@@ -121,5 +135,5 @@ class Runtime:
             }
             meter = UsageMeter(self.models.for_conversation(who))
             port = ApiToolPort(clients, activity)
-            deps = graph_deps(who, Team.multi(meter), port, self.config, self.connect)
+            deps = graph_deps(who, Team.multi(meter), port, config, self.connect)
             yield Conversation(self.graph, deps, meter)

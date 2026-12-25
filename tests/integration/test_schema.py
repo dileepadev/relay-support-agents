@@ -41,6 +41,8 @@ def test_schema_creates_every_table_in_the_issue(conn: psycopg.Connection) -> No
         "tool_results", "secure_input_requests",
         # Migration 0007 (#21): LangGraph's checkpointer tables.
         "checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations",
+        # Migration 0008 (#45): spend per day for the budget cap.
+        "daily_spend",
     }  # fmt: skip
 
 

@@ -18,6 +18,10 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 
+import { AuditView } from "./audit-view";
+import { call } from "./call";
+import { OpsView } from "./ops-view";
+
 type QueueItem = {
   approval_id: string;
   conversation_id: string;
@@ -48,12 +52,8 @@ type Detail = QueueItem & {
 };
 
 const REFRESH_MS = 5000;
-
-async function call<T>(path: string, init?: RequestInit): Promise<{ status: number; body: T }> {
-  const response = await fetch(path, { cache: "no-store", ...init });
-  const body = response.status === 204 ? null : await response.json().catch(() => null);
-  return { status: response.status, body: body as T };
-}
+const TABS = ["Approvals", "Ops", "Audit"] as const;
+type Tab = (typeof TABS)[number];
 
 function money(amount: string | null | undefined): string {
   return amount ? `$${amount}` : "—";
@@ -258,6 +258,7 @@ export function ConsoleApp() {
   const [selected, setSelected] = useState<Detail | null>(null);
   const [now, setNow] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("Approvals");
 
   const refresh = useCallback(async () => {
     const { status, body } = await call<QueueItem[]>("/api/staff/approvals");
@@ -301,11 +302,60 @@ export function ConsoleApp() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Approvals console</h1>
+        <h1 className="text-2xl font-semibold">Staff console</h1>
         <Button variant="ghost" onClick={signOut}>
           Sign out
         </Button>
       </header>
+      <nav aria-label="Console sections" className="flex gap-2">
+        {TABS.map((name) => (
+          <Button
+            key={name}
+            variant={name === tab ? "default" : "outline"}
+            aria-current={name === tab ? "page" : undefined}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </Button>
+        ))}
+      </nav>
+      {tab === "Ops" && <OpsView />}
+      {tab === "Audit" && <AuditView />}
+      {tab === "Approvals" && (
+        <ApprovalsTab
+          queue={queue}
+          now={now}
+          notice={notice}
+          selected={selected}
+          onOpen={open}
+          onDecided={(id) => {
+            setNotice(`Decision saved for ${id}.`);
+            setSelected(null);
+            refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ApprovalsTab({
+  queue,
+  now,
+  notice,
+  selected,
+  onOpen,
+  onDecided,
+}: {
+  queue: QueueItem[];
+  now: number;
+  notice: string | null;
+  selected: Detail | null;
+  onOpen: (item: QueueItem) => void;
+  onDecided: (id: string) => void;
+}) {
+  return (
+    <>
       {notice && (
         <Alert role="status">
           <AlertDescription>{notice}</AlertDescription>
@@ -349,7 +399,7 @@ export function ConsoleApp() {
                       <SlaTimer item={item} now={now} />
                     </TableCell>
                     <TableCell>
-                      <Button size="sm" variant="outline" onClick={() => open(item)}>
+                      <Button size="sm" variant="outline" onClick={() => onOpen(item)}>
                         Review
                       </Button>
                     </TableCell>
@@ -364,13 +414,9 @@ export function ConsoleApp() {
         <DetailView
           key={selected.approval_id}
           detail={selected}
-          onDecided={() => {
-            setNotice(`Decision saved for ${selected.approval_id}.`);
-            setSelected(null);
-            refresh();
-          }}
+          onDecided={() => onDecided(selected.approval_id)}
         />
       )}
-    </div>
+    </>
   );
 }

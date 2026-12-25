@@ -7,7 +7,6 @@ reaches the model as a mid-conversation system message; the guards still enforce
 from collections.abc import Mapping
 
 from relay_support_agents.agents.handoff import HandoffRejection
-from relay_support_agents.config import Settings
 
 WRITES_OFF = (
     "Write tools are switched off right now. Don't propose refunds, cancellations, address "
@@ -15,9 +14,9 @@ WRITES_OFF = (
 )
 
 
-def operator_notices(settings: Settings) -> tuple[str, ...]:
+def operator_notices(write_tools_enabled: bool) -> tuple[str, ...]:
     """The notices for the current switches; none when everything is on."""
-    return () if settings.write_tools_enabled else (WRITES_OFF,)
+    return () if write_tools_enabled else (WRITES_OFF,)
 
 
 # The next step for each handoff rejection: fixed text, never anything the model wrote, so a

@@ -4,8 +4,7 @@ import re
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import anyio
 import pytest
@@ -34,7 +33,6 @@ from relay_support_agents.agents.views import (
     needs_compaction,
     support_view,
 )
-from relay_support_agents.config import Settings
 from relay_support_agents.llm.types import (
     LlmRequest,
     LlmResponse,
@@ -125,11 +123,8 @@ def test_without_switches_there_are_no_notes() -> None:
 
 
 def test_the_write_switch_makes_the_notice() -> None:
-    def settings(enabled: bool) -> Settings:
-        return cast(Settings, SimpleNamespace(write_tools_enabled=enabled))
-
-    assert operator_notices(settings(True)) == ()
-    assert operator_notices(settings(False)) == (WRITES_OFF,)
+    assert operator_notices(True) == ()
+    assert operator_notices(False) == (WRITES_OFF,)
 
 
 def test_a_system_note_must_sit_where_the_messages_api_takes_it() -> None:

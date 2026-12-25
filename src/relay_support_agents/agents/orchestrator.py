@@ -129,6 +129,11 @@ class TurnState(TypedDict, total=False):
 
 HandoffSink = Callable[[HandoffRecord], None]
 FlagSink = Callable[[str, RiskFlag], None]
+SpendSink = Callable[[str, Decimal], None]
+
+
+def no_spend(conversation_id: str, cost: Decimal) -> None:
+    """Default: spend isn't recorded (unit tests)."""
 
 
 @dataclass(frozen=True)
@@ -154,6 +159,8 @@ class GraphDeps:
     agent_mode: str = "multi"
     approval_token: str | None = None  # set for one resume only; never checkpointed
     layers: SafetyLayers = ALL_LAYERS  # the API never changes it; only evals/ablation.py does
+    agents_off: EscalationReason | None = None  # set by a kill switch or the daily cap (#45)
+    record_spend: SpendSink = no_spend
 
 
 Node = Runtime[GraphDeps]
@@ -340,6 +347,8 @@ async def handoff_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     payload = contract_payload(check.request)
     await record(deps, case, handoff(case, "support", "code", "ActionRequest",
                                      payload=payload, rejection=rejection))  # fmt: skip
+    if check.request is not None and not deps.budgets.tools.write_tools_enabled:
+        return to_code_escalation(case, EscalationReason.OTHER)  # no card it couldn't keep
     if check.request is not None:
         card = confirmation_card(check.request)
         case = hold_for_confirmation(case, check.request)
@@ -361,6 +370,8 @@ async def actions_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     agents = [*state.get("agents", []), "actions"]
     if request is None:
         return {"case": dump(case), "next": "finish", "agents": agents}
+    if not deps.budgets.tools.write_tools_enabled:  # switched off after the card was shown
+        return to_code_escalation(case, EscalationReason.OTHER)
     reason = gate(case, state, deps)
     if reason is not None:
         return to_code_escalation(case, reason)
@@ -579,7 +590,7 @@ def build_graph(
         "human_approval": ["actions", "finish"],
         "router": ["support", "escalation"],
         "support": ["handoff", "finish", "escalation", "code_escalation"],
-        "handoff": ["finish", "support", "escalation"],
+        "handoff": ["finish", "support", "escalation", "code_escalation"],
         "actions": ["finish", "escalation", "code_escalation"],
         "escalation": ["finish", "code_escalation"],
         "code_escalation": ["finish"],

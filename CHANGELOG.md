@@ -16,6 +16,7 @@ Every release also includes an **Eval results** table measured on the test split
 ### Added
 
 - Tracing (#44): every conversation turn is one OpenTelemetry trace, exported to Langfuse, with spans for the Router's decision, each agent run, every handoff (validated payload and result), guard decisions, model calls (model, tokens, cost), tool calls (name, result code, latency) and approval waits, plus cost per agent and per conversation. Traces and JSON logs are redacted before they leave the process: no message text, tool argument values, one-time codes or tokens. `make langfuse-up` starts a local Langfuse; see `docs/observability.md`.
+- Ops console (#45): a lead can turn the write tools or all agents off from the console's Ops tab, with a confirmation; turns see the change within 10 s, every change is audited, and a customer who asks for a write gets a ticket instead of a card. A daily budget cap (`DAILY_BUDGET_USD`) stops the agents once the day's spend reaches it. The Ops tab shows containment, escalation and approval rates, queue time, tool error rate, guard triggers and cost per conversation; the Audit tab filters the audit log by conversation, customer or tool and verifies its hash chain. A lead can reset the demo store where `DEMO_RESET_DATABASE_URL` is set. See `docs/ops-console.md`.
 
 ### Fixed
 

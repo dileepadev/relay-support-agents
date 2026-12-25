@@ -3,6 +3,7 @@
 import os
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
+from datetime import UTC, datetime
 from functools import partial
 from urllib.parse import urlsplit
 
@@ -15,12 +16,15 @@ from relay_support_agents.agents.mcp_client import McpEndpoint
 from relay_support_agents.agents.orchestrator import build_graph
 from relay_support_agents.agents.tokens import AgentTokens
 from relay_support_agents.agents.wiring import GraphConfig
+from relay_support_agents.api.admin import AdminDeps
 from relay_support_agents.api.app import ApiDeps, build_api
 from relay_support_agents.api.runtime import ModelSource, Runtime
 from relay_support_agents.api.sessions import SessionTokens
 from relay_support_agents.api.settings import ApiSettings
+from relay_support_agents.api.switches import SwitchCache
 from relay_support_agents.config import LlmMode, Settings, require_deployable
 from relay_support_agents.domain.policy import load_policy
+from relay_support_agents.domain.switches import SwitchState, read_switches
 from relay_support_agents.llm.factory import build_llm_client
 from relay_support_agents.llm.scripted import script_for
 from relay_support_agents.observability.logging import configure_logging
@@ -33,6 +37,20 @@ DEFAULT_URL = "http://127.0.0.1:8000"
 def connect(url: str) -> Iterator[psycopg.Connection]:
     with psycopg.connect(url, autocommit=True) as conn:
         yield conn
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def switch_cache(url: str) -> SwitchCache:
+    """The switches and today's spend (UTC day), read at most every 10 s."""
+
+    def read() -> SwitchState:
+        with connect(url) as conn:
+            return read_switches(conn, utc_now().date())
+
+    return SwitchCache(read, utc_now)
 
 
 def models(settings: Settings, api: ApiSettings) -> ModelSource:
@@ -55,6 +73,7 @@ def lifespan_app(settings: Settings, api: ApiSettings) -> Callable[[], FastAPI]:
         @asynccontextmanager
         async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             async with open_checkpointer(url) as saver:
+                switches = switch_cache(url)
                 runtime = Runtime(
                     graph=build_graph(saver),
                     config=GraphConfig.from_settings(settings),
@@ -62,6 +81,15 @@ def lifespan_app(settings: Settings, api: ApiSettings) -> Callable[[], FastAPI]:
                     tokens=AgentTokens(key),
                     connect=partial(connect, url),
                     models=models(settings, api),
+                    switches=switches,
+                    daily_budget_usd=settings.daily_budget_usd,
+                )
+                reset_url = api.demo_reset_database_url
+                admin = AdminDeps(
+                    connect=partial(connect, url),
+                    switches=switches,
+                    daily_budget_usd=settings.daily_budget_usd,
+                    reset_database_url=str(reset_url) if reset_url else None,
                 )
                 deps = ApiDeps(
                     runtime=runtime,
@@ -70,6 +98,7 @@ def lifespan_app(settings: Settings, api: ApiSettings) -> Callable[[], FastAPI]:
                     lifetimes=lifetimes,
                     lead_minutes=settings.approval_lead_minutes,
                     listen_url=url,
+                    admin=admin,
                 )
                 app.mount("/", build_api(deps))
                 yield

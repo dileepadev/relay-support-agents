@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr
+from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,7 +15,9 @@ class CodeDelivery:
 
 class ApiSettings(BaseSettings):
     """Read once at startup. `STAFF_ACCOUNTS` maps a username to a scrypt hash
-    (`make staff-password`); a username in `STAFF_LEADS` may use the kill switches."""
+    (`make staff-password`); a username in `STAFF_LEADS` may use the kill switches.
+    `DEMO_RESET_DATABASE_URL` (the owner role) turns on the lead's "reset demo" button;
+    leave it unset anywhere but a demo database."""
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True
@@ -29,3 +31,4 @@ class ApiSettings(BaseSettings):
     llm_scripts_dir: Path = Path("config/scripted")
     web_origins: tuple[str, ...] = ()
     code_delivery: str = CodeDelivery.DEMO
+    demo_reset_database_url: PostgresDsn | None = None
