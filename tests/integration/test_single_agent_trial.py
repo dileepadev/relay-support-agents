@@ -25,7 +25,7 @@ def script() -> ScriptedModel:
                 calls(S, ("get_order", {"order_id": "HP-48213"}),
                       ("check_refund_eligibility", LAMP)),
                 answer(S, kind="action", reply=None, escalate=None,
-                       action={"action": "refund", **LAMP, "address_draft_id": None}),
+                       request={"action": "refund", **LAMP, "address_draft_id": None}),
                 calls(S, ("request_refund", REFUND)),
                 answer(S, status="needs_approval", reference="AP-1", **done),
                 calls(S, ("request_refund", REFUND)),

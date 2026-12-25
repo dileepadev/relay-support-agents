@@ -54,7 +54,7 @@ from tests.unit.agents.scripted import (
 S = Role.SUPPORT
 WINDOW = HistoryWindow(compact_turns=8, compact_tokens=20000)
 PROMPTS = Path(__file__).parents[3] / "src" / "relay_support_agents" / "agents"
-REPLY: dict[str, Any] = {"kind": "reply", "action": None, "escalate": None}
+REPLY: dict[str, Any] = {"kind": "reply", "request": None, "escalate": None}
 DONE = ActionResult(status=ResultStatus.COMPLETED, reference="RF-100001", rule_ids=("R4",))
 
 

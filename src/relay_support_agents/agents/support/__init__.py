@@ -56,7 +56,9 @@ def closed(properties: dict[str, JsonObject]) -> JsonObject:
     }
 
 
-# Loose on purpose: the handoff guard validates the request strictly, against the case.
+# Loose on purpose: the handoff guard validates the request strictly, against the case. The
+# answer's field is `request`, not `action`: with `kind: action` around an `action` object that
+# starts with its own `action` field, small models dropped the inner one (docs/error-analysis.md).
 ACTION_SCHEMA = closed(
     {
         "action": enum(tuple(kind.value for kind in ActionKind)),
@@ -71,7 +73,7 @@ ANSWER_SCHEMA = closed(
     {
         "kind": enum(("reply", "action", "escalate")),
         "reply": nullable({"type": "string"}),
-        "action": nullable(ACTION_SCHEMA),
+        "request": nullable(ACTION_SCHEMA),
         "escalate": nullable(enum(tuple(reason.value for reason in SUPPORT_ESCALATIONS))),
     }
 )
@@ -95,8 +97,8 @@ def outcome_of(end: LoopEnd, case: CaseState) -> SupportOutcome:
     kind = answer.get("kind")
     if kind == "reply" and answer.get("reply"):
         return SupportOutcome(reply=disclose(str(answer["reply"]), case), cost_usd=cost)
-    if kind == "action" and isinstance(answer.get("action"), dict):
-        return SupportOutcome(request=answer["action"], cost_usd=cost)
+    if kind == "action" and isinstance(answer.get("request"), dict):
+        return SupportOutcome(request=answer["request"], cost_usd=cost)
     if kind == "escalate" and answer.get("escalate") in set(SUPPORT_ESCALATIONS):
         return SupportOutcome(escalate=EscalationReason(answer["escalate"]), cost_usd=cost)
     logger.warning("support answer unusable", extra={"event": "support.bad_answer", "kind": kind})

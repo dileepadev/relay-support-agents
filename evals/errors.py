@@ -165,7 +165,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     labels = yaml.safe_load(args.path.read_text(encoding="utf-8"))
     counts, unlabeled = count(labels)
     out = args.path.with_suffix(".md")
-    out.write_text(table(counts, unlabeled), encoding="utf-8")
+    heading = f"# Failures by code: {labels.get('run', args.path.stem)}\n\n"
+    out.write_text(heading + table(counts, unlabeled), encoding="utf-8")
     logger.info("counts written to %s", out)
     return 0
 

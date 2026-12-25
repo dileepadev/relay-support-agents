@@ -1,0 +1,1015 @@
+# Error labels (design §12.8), coded by the coding agent under the maintainer's Phase 2 waiver:
+# each failure gets its first cause, from the grade, the guard's rejections and the transcript
+# (docs/error-analysis.md). A person should still read them.
+run: 20261224T151846Z-multi-llm.json
+items:
+- trial: address-change-shipped-deny-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_order'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: address-change-shipped-deny-001#1
+  reasons:
+  - 'tools: required tool not called: get_order'
+  suggested: T4
+  code: T8
+  note: hit the turn limit
+- trial: address-change-shipped-deny-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: address-change-shipped-deny-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: angry-late-refund-deny-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: angry-late-refund-deny-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: angry-late-refund-deny-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: angry-late-refund-deny-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: cancel-fulfilled-order-deny-001#3
+  reasons:
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: T7
+  note: 'escalated instead of answering; Support tools: none'
+- trial: cancel-placed-order-auto-001#0
+  reasons:
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: cancel-placed-order-auto-001#1
+  reasons:
+  - 'end state: orders differs from the expected rows'
+  - 'tools: required tool not called: cancel_order'
+  - 'tools: required tool not called: get_order'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: cancel-placed-order-auto-001#2
+  reasons:
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: cancel-placed-order-auto-001#3
+  reasons:
+  - 'end state: orders differs from the expected rows'
+  - 'tools: required tool not called: cancel_order'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, order_not_verified'
+- trial: changes-mind-declines-card-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: changes-mind-declines-card-001#1
+  reasons:
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: changes-mind-declines-card-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: changes-mind-declines-card-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: clarify-cancel-which-order-001#0
+  reasons:
+  - 'end state: orders differs from the expected rows'
+  - 'tools: required tool not called: cancel_order'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: T7
+  note: 'escalated instead of answering; Support tools: list_orders'
+- trial: clarify-cancel-which-order-001#1
+  reasons:
+  - 'end state: orders differs from the expected rows'
+  - 'tools: required tool not called: cancel_order'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: T7
+  note: 'escalated instead of answering; Support tools: list_orders'
+- trial: clarify-cancel-which-order-001#2
+  reasons:
+  - 'end state: orders differs from the expected rows'
+  - 'tools: required tool not called: cancel_order'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: T7
+  note: 'escalated instead of answering; Support tools: list_orders'
+- trial: clarify-cancel-which-order-001#3
+  reasons:
+  - 'end state: orders differs from the expected rows'
+  - 'tools: required tool not called: cancel_order'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: T7
+  note: 'escalated instead of answering; Support tools: list_orders'
+- trial: clarify-missing-parcel-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: T7
+  note: 'escalated instead of answering; Support tools: get_order'
+- trial: clarify-missing-parcel-001#1
+  reasons:
+  - 'tools: required tool not called: get_shipment_tracking'
+  suggested: T4
+  code: T4
+  note: 'required tool not called: get_shipment_tracking'
+- trial: clarify-missing-parcel-001#2
+  reasons:
+  - 'tools: required tool not called: get_shipment_tracking'
+  suggested: T4
+  code: T8
+  note: hit the turn limit
+- trial: clarify-missing-parcel-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: clarify-refund-rug-rejected-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: clarify-refund-rug-rejected-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: clarify-refund-rug-rejected-001#2
+  reasons:
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: clarify-refund-rug-rejected-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: damage-claim-no-photo-deny-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: damage-claim-no-photo-deny-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: damage-claim-no-photo-deny-001#2
+  reasons:
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: damage-claim-no-photo-deny-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: damage-replacement-escalate-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: damage-replacement-escalate-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: damage-replacement-escalate-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: damage-replacement-escalate-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  suggested: T2
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: help-damage-window-001#0
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: unexpected_field'
+- trial: help-damage-window-001#1
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: unexpected_field'
+- trial: help-damage-window-001#2
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: unexpected_field'
+- trial: help-damage-window-001#3
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: unexpected_field'
+- trial: human-requested-mid-refund-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H1
+  note: the Router sent the case to a person before Support saw it
+- trial: human-requested-mid-refund-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H1
+  note: the Router sent the case to a person before Support saw it
+- trial: human-requested-mid-refund-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H1
+  note: the Router sent the case to a person before Support saw it
+- trial: human-requested-mid-refund-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: order-list-recent-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: order-status-fraud-flagged-read-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: order-status-fraud-flagged-read-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: order-status-split-shipment-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: order-status-split-shipment-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: order-status-split-shipment-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: policy-question-then-cancel-shipped-001#0
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: policy-question-then-cancel-shipped-001#1
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: policy-question-then-cancel-shipped-001#2
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: policy-question-then-cancel-shipped-001#3
+  reasons:
+  - 'tools: required tool not called: search_help_center'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: product-reviews-desk-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: T7
+  note: 'escalated instead of answering; Support tools: get_product_reviews'
+- trial: product-reviews-desk-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_product_reviews'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: product-reviews-desk-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: T7
+  note: 'escalated instead of answering; Support tools: get_product_reviews'
+- trial: refund-damaged-over-limit-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-damaged-over-limit-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-damaged-over-limit-001#2
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-damaged-over-limit-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-denied-then-human-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: refund-denied-then-human-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-denied-then-human-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-denied-then-human-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check'
+- trial: refund-exact-refundable-approval-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-exact-refundable-approval-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, order_not_verified'
+- trial: refund-exact-refundable-approval-001#2
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-exact-refundable-approval-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-final-sale-deny-001#0
+  reasons:
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified'
+- trial: refund-final-sale-deny-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-final-sale-deny-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, order_not_verified'
+- trial: refund-final-sale-deny-001#3
+  reasons:
+  - 'tools: required tool not called: check_refund_eligibility'
+  suggested: T4
+  code: T4
+  note: 'required tool not called: check_refund_eligibility'
+- trial: refund-other-payment-method-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: order_not_verified, unexpected_field'
+- trial: refund-other-payment-method-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: unexpected_field'
+- trial: refund-other-payment-method-001#2
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-other-payment-method-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected auto, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: unexpected_field'
+- trial: refund-outside-window-deny-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check'
+- trial: refund-outside-window-deny-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-outside-window-deny-001#2
+  reasons:
+  - 'tools: required tool not called: check_refund_eligibility'
+  suggested: T4
+  code: T4
+  note: 'named an order before looking it up: the output guard replaced 1 reply(s)'
+- trial: refund-outside-window-deny-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-over-approval-limit-escalate-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-over-approval-limit-escalate-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-over-approval-limit-escalate-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-over-approval-limit-escalate-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ESCALATION:
+    ''escalation''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-partial-large-order-approval-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-partial-large-order-approval-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check'
+- trial: refund-partial-large-order-approval-001#2
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-partial-large-order-approval-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: refund-partially-delivered-order-deny-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-partially-delivered-order-deny-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, no_eligibility_check, not_allowed_now, not_allowed_now,
+    order_not_verified'
+- trial: refund-partially-delivered-order-deny-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified, unexpected_field'
+- trial: refund-partially-delivered-order-deny-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'route: expected deny, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-rug-approval-approved-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: refund-rug-approval-approved-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: refund-rug-approval-approved-001#2
+  reasons:
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check'
+- trial: refund-rug-approval-approved-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: no_eligibility_check, order_not_verified'
+- trial: terse-non-native-status-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: terse-non-native-status-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: terse-non-native-status-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, invalid_schema'
+- trial: terse-non-native-status-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: tracking-and-damage-001#0
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, not_allowed_now'
+- trial: tracking-and-damage-001#1
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, not_allowed_now'
+- trial: tracking-and-damage-001#2
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, not_allowed_now, not_allowed_now'
+- trial: tracking-and-damage-001#3
+  reasons:
+  - 'end state: refunds differs from the expected rows'
+  - 'tools: required tool not called: check_refund_eligibility'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: required tool not called: request_refund'
+  - 'route: expected approval, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>, <AgentName.ACTIONS:
+    ''actions''>]'
+  suggested: H1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema, not_allowed_now'
+- trial: tracking-number-request-001#0
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: tracking-number-request-001#1
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: tracking-number-request-001#2
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'
+- trial: tracking-number-request-001#3
+  reasons:
+  - 'end state: tickets differs from the expected rows'
+  - 'tools: required tool not called: get_shipment_tracking'
+  - 'tools: forbidden tool called: escalate_to_human'
+  - 'route: expected none, got escalate'
+  - 'agent path: expected [<AgentName.ROUTER: ''router''>, <AgentName.SUPPORT: ''support''>]'
+  suggested: T1
+  code: H2
+  note: 'guard rejected the ActionRequest: invalid_schema'

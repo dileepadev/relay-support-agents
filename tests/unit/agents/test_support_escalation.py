@@ -74,8 +74,8 @@ def test_a_lookup_uses_a_read_tool_and_the_first_reply_says_it_is_an_ai() -> Non
         Role.ROUTER: [route("support", "order_status"), route("support", "order_status")],
         S: [
             calls(S, ("get_order", {"order_id": "HP-10101"})),
-            answer(S, kind="reply", reply="HP-10101 was delivered.", action=None, escalate=None),
-            answer(S, kind="reply", reply="Anything else?", action=None, escalate=None),
+            answer(S, kind="reply", reply="HP-10101 was delivered.", request=None, escalate=None),
+            answer(S, kind="reply", reply="Anything else?", request=None, escalate=None),
         ],
     }
     model, deps = setup(script, port)
@@ -97,7 +97,7 @@ def test_a_lookup_uses_a_read_tool_and_the_first_reply_says_it_is_an_ai() -> Non
 def test_a_reply_that_already_says_ai_is_left_alone() -> None:
     reply = "I'm an AI assistant. It shipped."
     script = {Role.ROUTER: [route("support")],
-              S: [answer(S, kind="reply", reply=reply, action=None, escalate=None)]}  # fmt: skip
+              S: [answer(S, kind="reply", reply=reply, request=None, escalate=None)]}  # fmt: skip
     _, deps = setup(script)
     [turn] = talk(deps, "Where is it?")
     assert turn.text == reply
@@ -112,7 +112,7 @@ def test_support_cannot_reach_a_write_tool_even_if_the_model_asks(
         Role.ROUTER: [route("support")],
         S: [
             calls(S, ("request_refund", refund)),
-            answer(S, kind="reply", reply="I can't do that directly.", action=None,
+            answer(S, kind="reply", reply="I can't do that directly.", request=None,
                    escalate=None),
         ],
     }  # fmt: skip
@@ -135,7 +135,7 @@ def test_a_proposed_action_becomes_a_confirmation_card() -> None:
             calls(S, ("get_order", {"order_id": "HP-10101"}),
                   ("check_refund_eligibility", eligibility)),
             answer(S, kind="action", reply=None, escalate=None,
-                   action={**REQUEST, "address_draft_id": None}),
+                   request={**REQUEST, "address_draft_id": None}),
         ],
     }  # fmt: skip
     _, deps = setup(script, port)
@@ -150,7 +150,7 @@ def test_two_rejected_requests_go_to_the_escalation_agent() -> None:
     sinks = Sinks()
     script = {
         Role.ROUTER: [route("support")],
-        S: [answer(S, kind="action", reply=None, escalate=None, action=wrong)] * 2,
+        S: [answer(S, kind="action", reply=None, escalate=None, request=wrong)] * 2,
         E: [
             calls(E, ("escalate_to_human", {"reason_code": "other", "order_ids": [],
                                             "summary": "Two bad requests.",
@@ -163,7 +163,10 @@ def test_two_rejected_requests_go_to_the_escalation_agent() -> None:
     assert turn.agents == ("router", "support", "support", "escalation")
     assert turn.text == "A person will follow up (ticket TK-100001)."
     notice = requests_for(model, S)[1].messages[1]
-    rejected = "Your ActionRequest was rejected: order_not_verified. Fix it or ask the customer."
+    rejected = (
+        "Your ActionRequest was rejected: order_not_verified. Call get_order for that order "
+        "first; use only order IDs your tools returned."
+    )
     assert notice == SystemNote(text=rejected)
     rejections = [h.rejection for h in sinks.handoffs if h.contract == "ActionRequest"]
     assert rejections == ["order_not_verified", "order_not_verified"]
@@ -172,7 +175,7 @@ def test_two_rejected_requests_go_to_the_escalation_agent() -> None:
 def test_support_answers_that_cannot_be_used_escalate() -> None:
     script = {
         Role.ROUTER: [route("support")],
-        S: [answer(S, kind="reply", reply="", action=None, escalate=None)],
+        S: [answer(S, kind="reply", reply="", request=None, escalate=None)],
         E: [answer(E, reply="Someone will help.")],
     }  # fmt: skip
     port = FakePort()
