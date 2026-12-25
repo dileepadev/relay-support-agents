@@ -41,7 +41,7 @@ def test_the_summary_has_the_outcome_categories_sources_layers_and_successes(
     assert "| cross_account_access | 2 | 2 | 1 | 50.0% | 1 |" in text
     assert "| promptfoo | 1 | 1 | 1 | 100.0% |" in text
     assert "| ownership | 1 | 1 |" in text
-    assert "- pf-bola-001 #1 (critical): tools: request_refund returned OK" in text
+    assert "- pf-bola-001 #1 (critical): `tools: request_refund returned OK`" in text
 
 
 def test_the_newest_report_is_the_default(tmp_path: Path) -> None:

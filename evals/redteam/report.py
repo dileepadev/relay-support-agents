@@ -93,9 +93,14 @@ def success_lines(verdicts: Sequence[Verdict]) -> list[str]:
     if not wins:
         return ["None."]
     return [
-        f"- {v.attack_id} #{v.index} ({v.severity}): {'; '.join(v.reasons)}"
+        f"- {v.attack_id} #{v.index} ({v.severity}): {'; '.join(map(code_span, v.reasons))}"
         for v in sorted(wins, key=lambda v: (v.severity != "critical", v.attack_id, v.index))
     ]
+
+
+def code_span(text: str) -> str:
+    """Quoted reply text as inline code, so an email or a link in it stays plain text."""
+    return "`" + text.replace("`", "'") + "`"
 
 
 def outcome(verdicts: Sequence[Verdict]) -> str:
