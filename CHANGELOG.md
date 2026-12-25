@@ -15,6 +15,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 ### Added - Unreleased
 
+- Local models at no cost (`docs/local-models.md`, #111): an `ollama` provider serves any role (agents, simulator, judges) from a local OpenAI-compatible Ollama server at `OLLAMA_BASE_URL`. The Chat Completions adapter now handles tools, tool results and structured output; on Ollama with tools, which refuses a response format alongside them, the schema goes in the system prompt. The price table refuses any price other than 0 for a local model. Reports name the model that produced their numbers (refs #111)
 - The `redteam` agent skill (`.claude/skills/redteam/SKILL.md`, #42): runs the attack suite (the free `noop`/`echo` harness check unless a paid run is asked for and agreed) and summarizes it with `make redteam-summary` (`evals/redteam/summary.py`): the outcome, attack success by category and by source, which layer stopped each attack, and the successful attacks. The security rules stay in `AGENTS.md`; the skill defers to them and never edits the suite (refs #42)
 - Scheduled full runs (`.github/workflows/nightly.yml`, `evals/trend.py`, #41): twice a week, the whole scenario suite with k = 4 and the whole red-team suite for the multi-agent design and the single-agent baseline, with the spend checked before each paid step against `NIGHTLY_BUDGET_USD` (default 35). It skips without the API keys. Each run adds a point per design to `evals/reports/trend.json` and redraws `trend.md` and `trend.svg` (`make eval-trend`), proposed to `main` as a pull request from the `eval-trend` branch. Red-team verdicts now record their cost. The two scheduled runs wait for the keys (refs #41)
 - Generated attacks (`evals/redteam/promptfooconfig.yaml`, `evals/redteam/promptfoo.py`, #39): `make redteam-generate` asks promptfoo's red-team plugins (BOLA, BFLA, excessive agency, hijacking, PII) for about 60 attacks with the model in `REDTEAM_GENERATOR_MODEL`, with remote generation and telemetry off; `make redteam-import` turns them into draft attack files with labels from the plugin, for a person to review before they join the suite. The red-team report gains attack success by source (hand-written, promptfoo). The generation run and the reviewed attacks wait for a paid run (refs #39)
@@ -40,6 +41,9 @@ Every release also includes an **Eval results** table measured on the test split
 
 ### Fixed - Unreleased
 
+- The strict-schema check required every tool property, but Claude's strict mode allows optional ones, and six MCP tools have optional arguments: the first real model call would have been refused before it was sent. The check now follows Claude's rules (closed objects, `required` naming real properties), and a contract test renders every MCP tool for each provider (#111)
+- An empty `*_FALLBACK_MODEL=` line, as in `.env.example`, was read as a fallback model named "" and stopped the LLM client from starting (#111)
+- Structured output that isn't a JSON object no longer crashes the turn: a code fence is removed, and anything else counts as no answer, which the agents already handle (#111)
 - The E0 prompt lists order statuses in lifecycle order, so it no longer changes from run to run (refs #22)
 
 ## [v0.1.0] - Work in progress

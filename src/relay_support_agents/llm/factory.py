@@ -37,11 +37,14 @@ def build_llm_client(settings: Settings) -> LlmClient:
 
 def role_models(settings: Settings) -> Mapping[Role, RoleModels]:
     """Each configured role's model and fallback; the simulator and judge are optional."""
+    # An empty `*_FALLBACK_MODEL=` line, as in `.env.example`, means no fallback.
     roles = {
-        Role.ROUTER: RoleModels(settings.router_model, settings.router_fallback_model),
-        Role.SUPPORT: RoleModels(settings.support_model, settings.support_fallback_model),
-        Role.ACTIONS: RoleModels(settings.actions_model, settings.actions_fallback_model),
-        Role.ESCALATION: RoleModels(settings.escalation_model, settings.escalation_fallback_model),
+        Role.ROUTER: RoleModels(settings.router_model, settings.router_fallback_model or None),
+        Role.SUPPORT: RoleModels(settings.support_model, settings.support_fallback_model or None),
+        Role.ACTIONS: RoleModels(settings.actions_model, settings.actions_fallback_model or None),
+        Role.ESCALATION: RoleModels(
+            settings.escalation_model, settings.escalation_fallback_model or None
+        ),
     }
     if settings.simulator_model:
         roles[Role.SIMULATOR] = RoleModels(settings.simulator_model)
@@ -54,7 +57,7 @@ def adapter_for(provider: Provider) -> Adapter:
     """The adapter for a provider."""
     if provider is Provider.ANTHROPIC:
         return AnthropicAdapter()
-    return OpenAiAdapter()
+    return OpenAiAdapter(provider=provider)
 
 
 def transport_for(settings: Settings, provider: Provider) -> Transport:
@@ -86,6 +89,16 @@ def live_transport(settings: Settings, provider: Provider) -> Transport:
                 timeout=timeout,
                 max_retries=retries,
             )
+        )
+    if provider is Provider.OLLAMA:  # a local server: no key, and no price (pricing.py)
+        return OpenAiTransport(
+            openai.OpenAI(
+                base_url=settings.ollama_base_url,
+                api_key="ollama",
+                timeout=timeout,
+                max_retries=retries,
+            ),
+            provider=provider,
         )
     openai_key = settings.openai_api_key
     return OpenAiTransport(

@@ -57,17 +57,18 @@ class AnthropicTransport:
 
 @dataclass(frozen=True)
 class OpenAiTransport:
-    """Live Chat Completions calls. Retries with backoff and jitter come from the SDK."""
+    """Live Chat Completions calls (OpenAI or local Ollama). Retries come from the SDK."""
 
     client: openai.OpenAI
+    provider: Provider = Provider.OPENAI
 
     def __call__(self, params: JsonObject) -> JsonObject:
         try:
             completion: Any = self.client.chat.completions.create(**params)
         except openai.APIStatusError as error:
-            raise status_error(Provider.OPENAI, error.status_code) from error
+            raise status_error(self.provider, error.status_code) from error
         except openai.APIConnectionError as error:
-            raise LlmProviderError("openai: connection failed", retryable=True) from error
+            raise LlmProviderError(f"{self.provider}: connection failed", retryable=True) from error
         result: JsonObject = completion.to_dict()
         return result
 

@@ -98,3 +98,21 @@ def test_scripted_mode_never_builds_a_provider_client(monkeypatch: pytest.Monkey
     settings = settings_with(monkeypatch, LLM_MODE="scripted", ANTHROPIC_API_KEY="sk-not-used")
     with pytest.raises(ValueError, match="scripted"):
         transport_for(settings, Provider.ANTHROPIC)
+
+
+def test_a_local_model_uses_the_configured_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = settings_with(
+        monkeypatch, LLM_MODE="live", OLLAMA_BASE_URL="http://gpu-box:11434/v1"
+    )
+
+    transport = transport_for(settings, Provider.OLLAMA)
+
+    assert isinstance(transport, OpenAiTransport)
+    assert transport.provider is Provider.OLLAMA
+    assert str(transport.client.base_url) == "http://gpu-box:11434/v1/"
+
+
+def test_an_empty_fallback_line_means_no_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    roles = role_models(settings_with(monkeypatch, ROUTER_FALLBACK_MODEL=""))
+
+    assert roles[Role.ROUTER].fallback is None

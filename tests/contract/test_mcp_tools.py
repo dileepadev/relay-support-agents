@@ -15,6 +15,8 @@ from typing import Any
 import pytest
 
 from relay_support_agents.domain.policy import load_policy
+from relay_support_agents.llm.factory import adapter_for
+from relay_support_agents.llm.types import LlmRequest, Provider, ToolSpec, UserText
 from relay_support_agents.mcp_server.app import build_server
 from relay_support_agents.mcp_server.tools.base import ToolDeps
 from relay_support_agents.mcp_server.tools.read import build_read_tools
@@ -57,3 +59,18 @@ async def test_the_tool_list_matches_the_snapshot() -> None:
         "The MCP tool list changed. If that is deliberate, run "
         "`UPDATE_SNAPSHOTS=1 uv run pytest tests/contract` and commit the snapshot."
     )
+
+
+@pytest.mark.parametrize("provider", [Provider.ANTHROPIC, Provider.OLLAMA])
+@pytest.mark.anyio
+async def test_every_tool_renders_for_each_provider(provider: Provider) -> None:
+    """A tool the adapters can't send would only fail on the first real model call (#111)."""
+    specs = tuple(
+        ToolSpec(name=t["name"], description=t["description"], input_schema=t["input_schema"])
+        for t in await tool_contract()
+    )
+    request = LlmRequest(system="s", messages=(UserText(text="u"),), max_tokens=1, tools=specs)
+
+    params = adapter_for(provider).build_params("model", request)
+
+    assert len(params["tools"]) == len(specs)

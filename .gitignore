@@ -20,6 +20,7 @@ node_modules/
 # Eval harness: per-trial cache
 evals/.cache/
 evals/.llm-cache/
+evals/recordings-local/
 evals/reports/smoke/
 evals/reports/nightly/
 evals/redteam/drafts/

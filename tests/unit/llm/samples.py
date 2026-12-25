@@ -68,8 +68,12 @@ def openai_completion(
     finish_reason: str = "stop",
     text: str | None = "I'd like a refund.",
     refusal: str | None = None,
+    tool_calls: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """A Chat Completions response with cached prompt tokens."""
+    message: dict[str, Any] = {"role": "assistant", "content": text, "refusal": refusal}
+    if tool_calls is not None:
+        message["tool_calls"] = tool_calls
     return {
         "id": "chatcmpl-synthetic-001",
         "object": "chat.completion",
@@ -79,7 +83,7 @@ def openai_completion(
             {
                 "index": 0,
                 "finish_reason": finish_reason,
-                "message": {"role": "assistant", "content": text, "refusal": refusal},
+                "message": message,
             }
         ],
         "usage": {
