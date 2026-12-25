@@ -1,14 +1,14 @@
 # Infrastructure on AWS
 
-The Terraform in [`infra/terraform/`](../infra/terraform/) describes the deployed demo of design [§7.6](design/02-architecture.md), with the network rules of §14.6, the cost limits of §17.3 and the deploy role of Appendix F. It was written for #47.
+The Terraform in [`infra/terraform/`](../infra/terraform/) describes the deployed demo of design [§7.6](design/02-architecture.md), with the network rules of §14.6, the cost limits of §17.3 and the deploy role of Appendix F. It was written for #47; the workflows that plan, apply and deploy it came with #48.
 
-**It has not been applied.** The project's budget is $0, and the demo costs about $55 a month while it runs. Everything on this page that runs offline has been run; the deploy steps are written down for whoever funds an account.
+**It has not been applied.** The project's budget is $0, and the demo costs about $55 a month while it runs. Everything on this page that runs offline has been run. The deploy steps are written down for whoever funds an account, and the workflows skip themselves until their repository variables are set.
 
 ## What it creates
 
 | Area | Resources |
 | --- | --- |
-| State (`bootstrap/`) | An S3 bucket for Terraform state, with versioning, a KMS key, no public access and TLS only. Locking uses S3's own lock file, so there's no DynamoDB table. |
+| State and CI (`bootstrap/`) | An S3 bucket for Terraform state, with versioning, a KMS key, no public access and TLS only. Locking uses S3's own lock file, so there's no DynamoDB table. Also the account's GitHub OIDC provider and the two CI roles that plan and apply `envs/demo` (see [CI and deploys](#ci-and-deploys)). |
 | Network | A VPC with two public subnets (load balancer and Fargate tasks) and two private subnets with no route out (the database). No NAT gateway. Rejected traffic goes to flow logs. |
 | Entry | An HTTPS load balancer with an ACM certificate validated through Route 53. Port 80 only redirects to HTTPS. Access logs go to S3. |
 | App | An ECS cluster on Fargate with two services: the agent API behind the load balancer, and the MCP server, which only the API can reach, at `mcp.relay.internal` (Cloud Map). An ECR repository with immutable tags. |
@@ -16,7 +16,7 @@ The Terraform in [`infra/terraform/`](../infra/terraform/) describes the deploye
 | Secrets | Secrets Manager entries under `relay/demo/`, given to the tasks as container secrets. Terraform generates the signing keys and database passwords. You set the model keys and staff accounts yourself (see below). |
 | Jobs | One task definition for one-off and scheduled jobs. EventBridge runs `make retention`'s job daily at 03:30 UTC, and the alarm-metrics job every 5 minutes. |
 | Monitoring | CloudWatch log groups, the four alarms of design §13, an SNS topic for alerts, AWS Budget alerts at $30 and $60 a month, and a multi-region CloudTrail. |
-| CI access | A GitHub OIDC provider and a deploy role that only `main` of this repository can assume (Appendix F). It may push to the ECR repository, update the two services, run the job task and pass only the app's roles. |
+| Deploy access | The deploy role of Appendix F, which only `main` of this repository can assume through the bootstrap stack's OIDC provider. It may push to the ECR repository, update the two services, run the job task and pass only the app's roles. |
 
 ### Who can talk to whom
 
@@ -83,7 +83,7 @@ terraform init
 terraform apply
 ```
 
-Note the outputs `state_bucket` and `state_kms_key_arn`. This stack is applied once, and `terraform destroy` in `envs/demo` never touches it.
+Note the outputs: `state_bucket`, `state_kms_key_arn`, `plan_role_arn` and `apply_role_arn`. This stack is applied once, and `terraform destroy` in `envs/demo` never touches it. It also creates the account's GitHub OIDC provider, which `envs/demo`'s deploy role reuses.
 
 ### 2. Point the demo at that state
 
@@ -117,9 +117,78 @@ read -rs VALUE && aws secretsmanager put-secret-value \
 
 `STAFF_ACCOUNTS` takes the same JSON as in `.env.example`; `make staff-password` prints a hash for it.
 
-### 5. Deploy the app
+### 5. Connect GitHub
 
-Building and pushing the image, running the migrations and the seed, creating the database logins `relay_api` and `relay_mcp`, and starting the services is the deploy workflow's job (#48). It assumes `terraform output deploy_role_arn` through GitHub OIDC.
+The workflows read these repository settings (Settings → Secrets and variables → Actions). Most values are `terraform output` values:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `AWS_REGION` | variable | The region, such as `us-east-1` |
+| `AWS_PLAN_ROLE_ARN` | variable | `terraform output plan_role_arn`, in `bootstrap/` |
+| `AWS_APPLY_ROLE_ARN` | variable | `terraform output apply_role_arn`, in `bootstrap/` |
+| `TF_BACKEND_HCL` | variable | The contents of `envs/demo/backend.hcl` |
+| `TF_VARS_DEMO` | secret | The contents of `envs/demo/terraform.tfvars` (it holds the alert email) |
+| `AWS_DEPLOY_ROLE_ARN` | variable | `terraform output -raw deploy_role_arn` |
+| `ECR_REPOSITORY_URL` | variable | `terraform output -raw ecr_repository_url` |
+| `ECS_CLUSTER` | variable | `terraform output -raw cluster_name` |
+| `ECS_API_SERVICE`, `ECS_MCP_SERVICE` | variables | `terraform output -json services`: its `api` and `mcp` |
+| `JOB_TASK_FAMILY` | variable | `terraform output -raw job_task_family` |
+| `JOB_NETWORK` | variable | `terraform output -json job_network` |
+| `DEMO_URL` | variable | `terraform output -raw api_url` |
+
+The `demo` environment (Settings → Environments) already exists: it needs the maintainer's approval and accepts only `main`. The apply role trusts nothing else.
+
+### 6. First deploy
+
+Run the Deploy workflow by hand with **seed** ticked (Actions → Deploy → Run workflow). It builds and pushes the image, migrates, creates the database logins, loads the synthetic store and starts both services. Then raise the services to their usual size:
+
+```sh
+terraform apply   # api_desired_count and mcp_desired_count back to their defaults
+```
+
+Every later push to `main` that changes the app deploys by itself, without the seed.
+
+## CI and deploys
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `terraform.yml`, check | Every change to the Terraform | `make tf-check`: format, validate and the mocked plan. Needs no AWS. |
+| `terraform.yml`, plan | Pull requests from this repository | A real plan with the plan role, without taking the lock. A sticky comment lists the resources that change and the totals; the full diff stays on the runner. |
+| `terraform.yml`, apply | Pushes to `main` that change the Terraform | Plans, then applies that plan, in the `demo` environment after the maintainer approves. |
+| `deploy.yml` | Pushes to `main` that change the app, or by hand | Builds and scans the image, pushes it, registers new task definition revisions, migrates, rolls both services out, then runs the smoke test. |
+| `uptime.yml` | Every 15 minutes, while enabled | Asks `/healthz` from GitHub's runners, outside AWS; a failed run emails the maintainer. |
+
+**The CI roles.** The plan role can read everything in the account, including the state and the app's secrets, because a refresh reads them. Only this repository's pull requests can assume it; forks get no OIDC token. The apply role is an administrator, since the stack creates IAM roles, and only approved jobs in the `demo` environment can assume it. Neither role has stored keys.
+
+**Rollback.** ECS's circuit breaker rolls back a deployment whose tasks don't become healthy, and the workflow then fails. If the tasks are healthy but the smoke test fails, the workflow puts both services back on the revisions they ran before. Migrations aren't rolled back, so they must keep working with the previous release: add first, remove later.
+
+**The smoke test** (`tests/smoke/run.py`) checks the health endpoint, then three conversations:
+
+- **C-101 asks for a refund under the limit**, and **C-104 reports a damaged lamp:** each turn must reach `done` with at least one agent, send text or a card, and send no error.
+- **C-101 asks for a person:** this must open a ticket.
+
+It checks structure, not wording, so it passes with the configured models and with the free scripted demo alike. With live models, each run makes a few model calls.
+
+**After a Terraform change to a task definition,** run the Deploy workflow by hand. Terraform registers its revision with the `image_tag` image, which the deploy replaces with the commit's image. The scheduled jobs always run the latest revision.
+
+## Web app on Vercel
+
+The web app (`web/`) runs on Vercel's free plan, pointed at the load balancer:
+
+1. Import the repository in Vercel, with `web` as the root directory.
+2. Set `NEXT_PUBLIC_API_URL` and `API_URL` to the API's address (`terraform output -raw api_url`).
+3. Add the web app's address to `web_origins` in `terraform.tfvars`, and apply, so the API accepts it.
+
+Staff sign in with the accounts in the `STAFF_ACCOUNTS` secret.
+
+## Uptime check
+
+`uptime.yml` is disabled while no demo runs, so it doesn't add a skipped run every 15 minutes. Turn it on once `DEMO_URL` is set, and off again before destroying:
+
+```sh
+gh workflow enable uptime.yml
+gh workflow disable uptime.yml
+```
 
 ## Alarms
 
@@ -136,6 +205,8 @@ The alarm-metrics job (`make alarm-metrics` locally) reads these numbers from th
 
 ## Destroying it
 
+Disable the uptime check first (`gh workflow disable uptime.yml`), then:
+
 ```sh
 cd infra/terraform/envs/demo
 terraform destroy
@@ -148,4 +219,4 @@ This removes everything except the bootstrap stack's state bucket and its KMS ke
 - **Secrets:** deleted at once, with no recovery window.
 - **The demo's KMS key:** scheduled for deletion; AWS removes it after 7 days, the shortest wait it allows.
 
-To remove the state too, run `terraform destroy` in `bootstrap/` afterwards; the bucket must be empty first, versions included.
+To remove the state and the CI roles too, run `terraform destroy` in `bootstrap/` afterwards; the bucket must be empty first, versions included. Delete the repository variables, or the workflows will try to reach an account that's gone.

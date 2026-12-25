@@ -16,6 +16,26 @@ Entry template:
 
 ---
 
+## 2026-12-25: Phase 3 stack B, security scans, Terraform and deploys (#49, #47, #48)
+
+- Asked: continue Phase 3 with stack B at $0. Infrastructure as code only, never applied; the deploy and Terraform workflows skip themselves until their repository variables exist.
+- Agent got wrong:
+  - Trivy flagged a "GCP service account key" in the Anthropic SDK's docstrings; one narrow allow rule covers that text in that package only.
+  - Syft couldn't write `/tmp` as a non-root user until the tmpfs got mode 1777 and `HOME=/tmp`.
+  - The first gitleaks run found the synthetic JWT in the redaction test; the test now builds it at runtime.
+  - `make tf-lock` ran `providers lock` before `init`, which fails for local modules.
+  - The first deploy design reused the deploy role for `terraform apply`. A job in a GitHub Environment gets a different OIDC subject, and applying needs far more rights, so bootstrap now has separate plan and apply roles.
+  - A public plan comment would have shown the alert email; the variable is now sensitive, and the comment lists only resources and totals.
+- Caught by: Checkov (an unpinned availability-zone lookup), the mocked `terraform test` (a `for_each` that `validate` passed), the scanners themselves, and the smoke test against local servers with the MCP server stopped.
+- Verified:
+  - `make lint test` on each branch;
+  - `make tf-check`, including a plan of the whole demo against mocked providers;
+  - Checkov with every skip explained inline;
+  - actionlint;
+  - the deploy job's database step against Postgres;
+  - the smoke test passing against local scripted servers and failing with the MCP server down.
+- Lesson: `terraform validate` says nothing about `for_each` keys known only at plan time; a mocked plan does, for free. Treat anything a workflow prints in a public repository as published, plan diffs and logs included.
+
 ## 2026-12-25: Phase 3 stack A, the app's operations side (#44, #45, #46, #55, #54)
 
 - Asked: start Phase 3 while the #41 runs finish, in three stacks, with the agent deciding blocking questions and recording them under "Choices made" in each PR. At $0: the local stack and a scripted model only.

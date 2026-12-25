@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security alarm-metrics tf-check tf-lock
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security alarm-metrics tf-check tf-lock tf-plan tf-apply
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -228,3 +228,27 @@ tf-lock: ## Refresh the provider lock files after changing a provider version
 		$(TERRAFORM) -chdir=$$stack providers lock -platform=linux_amd64 -platform=linux_arm64 \
 			-platform=darwin_amd64 -platform=darwin_arm64 -platform=windows_amd64 || exit 1; \
 	done
+
+# Plan and apply envs/demo against AWS (#48), with the AWS credentials of the calling shell
+# or CI job, and envs/demo/backend.hcl and terraform.tfvars in place. The full diff goes to
+# envs/demo/plan.log, never to the console; plan-summary.txt lists only the resources and the
+# totals, for the pull request comment.
+TF_DEMO_DIR := $(TF_DIR)/envs/demo
+TF_PLAN_LINES := '^ *\# .* (will|must) be |^Plan: |^No changes'
+TERRAFORM_AWS := docker run --rm $(AS_ME) -e HOME=/tmp -e TF_PLUGIN_CACHE_DIR=/repo/$(TF_DIR)/.cache/plugins \
+	-e TF_IN_AUTOMATION=1 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION \
+	-v "$(CURDIR):/repo" -w /repo/$(TF_DEMO_DIR) $(TERRAFORM_IMAGE)
+
+tf-plan: ## Plan envs/demo against AWS without taking the lock (CI's pull request plan)
+	@mkdir -p $(TF_DIR)/.cache/plugins
+	$(TERRAFORM_AWS) init -input=false -lockfile=readonly -backend-config=backend.hcl
+	$(TERRAFORM_AWS) plan -input=false -lock=false -no-color -out=tfplan > $(TF_DEMO_DIR)/plan.log
+	$(TERRAFORM_AWS) show -no-color tfplan | grep -E $(TF_PLAN_LINES) > $(TF_DEMO_DIR)/plan-summary.txt
+
+tf-apply: ## Plan, then apply envs/demo against AWS (CI's apply, behind the demo environment)
+	@mkdir -p $(TF_DIR)/.cache/plugins
+	$(TERRAFORM_AWS) init -input=false -lockfile=readonly -backend-config=backend.hcl
+	$(TERRAFORM_AWS) plan -input=false -no-color -out=tfplan > $(TF_DEMO_DIR)/plan.log
+	$(TERRAFORM_AWS) show -no-color tfplan | grep -E $(TF_PLAN_LINES)
+	$(TERRAFORM_AWS) apply -input=false -no-color tfplan > $(TF_DEMO_DIR)/apply.log
+	tail -n 3 $(TF_DEMO_DIR)/apply.log

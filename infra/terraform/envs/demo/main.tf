@@ -336,7 +336,7 @@ module "mcp" {
 module "github_oidc" {
   source                = "../../modules/github_oidc"
   subjects              = var.github_subjects
-  existing_provider_arn = var.existing_github_oidc_provider_arn
+  existing_provider_arn = "arn:aws:iam::${local.account_id}:oidc-provider/token.actions.githubusercontent.com" # made by bootstrap/
   region                = var.region
   account_id            = local.account_id
   ecr_repository_arn    = aws_ecr_repository.app.arn

@@ -1,0 +1,135 @@
+name: Terraform
+
+# The demo's infrastructure (#48, design §14.6 and §21; docs/infrastructure.md).
+#
+# - check: format, validate and the mocked plan test, on every change. Needs no AWS account.
+# - plan: on pull requests from this repository, a real plan with the read-only plan role,
+#   summarized in a sticky comment (resources and totals only; the full diff stays on the
+#   runner).
+# - apply: on main, in the `demo` environment, which needs the maintainer's approval.
+#
+# plan and apply are skipped until the repository variables AWS_PLAN_ROLE_ARN and
+# AWS_APPLY_ROLE_ARN are set (bootstrap/ outputs them), so nothing calls AWS before then.
+
+on:
+  pull_request:
+    paths:
+      - infra/terraform/**
+      - .env.example
+      - Makefile
+      - .github/workflows/terraform.yml
+  push:
+    branches: [main]
+    paths:
+      - infra/terraform/**
+      - .env.example
+      - .github/workflows/terraform.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false # never stop an apply halfway
+
+env:
+  DEMO_DIR: infra/terraform/envs/demo
+
+jobs:
+  check:
+    name: Format, validate and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/terraform/.cache/plugins
+          key: terraform-providers-${{ hashFiles('infra/terraform/**/.terraform.lock.hcl') }}
+      - name: terraform fmt, validate and test (mocked providers)
+        run: make tf-check
+
+  plan:
+    name: Plan against AWS
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.AWS_PLAN_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # to assume the plan role through OIDC
+      pull-requests: write # the sticky plan comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Write backend.hcl and terraform.tfvars
+        env:
+          BACKEND_HCL: ${{ vars.TF_BACKEND_HCL }}
+          TFVARS: ${{ secrets.TF_VARS_DEMO }}
+        run: |
+          printf '%s\n' "$BACKEND_HCL" > "$DEMO_DIR/backend.hcl"
+          printf '%s\n' "$TFVARS" > "$DEMO_DIR/terraform.tfvars"
+      - name: terraform plan (no lock, no writes)
+        run: make tf-plan
+      - name: Post or update the sticky plan comment
+        run: |
+          {
+            echo "<!-- relay-terraform-plan -->"
+            echo "## Terraform plan: envs/demo"
+            echo
+            echo "For $GITHUB_SHA. Resources and totals only; the full diff stays on the runner."
+            echo
+            echo '```text'
+            head -c 60000 "$DEMO_DIR/plan-summary.txt"
+            echo '```'
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- relay-terraform-plan -->")) | .id' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@comment.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@comment.md > /dev/null
+          fi
+
+  apply:
+    name: Apply to the demo
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_APPLY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: demo # required approval; only main may deploy to it
+    permissions:
+      contents: read
+      id-token: write # to assume the apply role, which trusts only this environment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Write backend.hcl and terraform.tfvars
+        env:
+          BACKEND_HCL: ${{ vars.TF_BACKEND_HCL }}
+          TFVARS: ${{ secrets.TF_VARS_DEMO }}
+        run: |
+          printf '%s\n' "$BACKEND_HCL" > "$DEMO_DIR/backend.hcl"
+          printf '%s\n' "$TFVARS" > "$DEMO_DIR/terraform.tfvars"
+      - name: terraform plan, then apply that plan
+        run: make tf-apply

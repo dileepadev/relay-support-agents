@@ -1,0 +1,173 @@
+name: Deploy
+
+# Ship main to the demo on AWS (#48, design §14.6 and §21; docs/infrastructure.md):
+#
+# 1. build the app image, scan it with Trivy, push it to ECR, tagged with the commit;
+# 2. register new revisions of the API, MCP server and job task definitions with it;
+# 3. run the job task once to migrate and set the database logins (and, on request, reseed);
+# 4. roll both services onto the new revisions; ECS's circuit breaker rolls back a
+#    deployment whose tasks don't become healthy;
+# 5. run the smoke test (tests/smoke/run.py); if it fails, put both services back on the
+#    revisions they ran before.
+#
+# It assumes the deploy role through OIDC (Appendix F: only main). It's skipped until the
+# repository variable AWS_DEPLOY_ROLE_ARN is set, so nothing calls AWS before then.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - policies/**
+      - config/**
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+    # checkov:skip=CKV_GHA_7: the input only decides whether to reseed the database; the image is built from the commit alone
+    inputs:
+      seed:
+        description: Rebuild the synthetic store after migrating (the first deploy; erases conversations)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # never stop a deploy halfway
+
+jobs:
+  deploy:
+    name: Build, push and roll out
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write # to assume the deploy role through OIDC
+    env:
+      CLUSTER: ${{ vars.ECS_CLUSTER }}
+      API_SERVICE: ${{ vars.ECS_API_SERVICE }}
+      MCP_SERVICE: ${{ vars.ECS_MCP_SERVICE }}
+      JOB_FAMILY: ${{ vars.JOB_TASK_FAMILY }}
+      JOB_NETWORK: ${{ vars.JOB_NETWORK }}
+      DEMO_URL: ${{ vars.DEMO_URL }}
+      REPOSITORY: ${{ vars.ECR_REPOSITORY_URL }}
+      IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Build the image and scan it (Trivy, fixable high and critical)
+        run: make scan-image IMAGE="$IMAGE"
+      - name: Push it to ECR
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${REPOSITORY%%/*}"
+          docker push "$IMAGE"
+
+      - name: Note the revisions the services run now
+        id: before
+        run: |
+          running() {
+            aws ecs describe-services --cluster "$CLUSTER" --services "$1" \
+              --query 'services[0].taskDefinition' --output text
+          }
+          {
+            echo "api=$(running "$API_SERVICE")"
+            echo "mcp=$(running "$MCP_SERVICE")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Register revisions with the new image
+        id: register
+        env:
+          BEFORE_API: ${{ steps.before.outputs.api }}
+          BEFORE_MCP: ${{ steps.before.outputs.mcp }}
+        run: |
+          # From each family's latest revision, so a Terraform change to a task definition
+          # ships with the next deploy.
+          register() {
+            aws ecs describe-task-definition --task-definition "$1" --query taskDefinition --output json \
+              | jq --arg image "$IMAGE" '.containerDefinitions[0].image = $image
+                  | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                        .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)' \
+              > task-definition.json
+            aws ecs register-task-definition --cli-input-json file://task-definition.json \
+              --query taskDefinition.taskDefinitionArn --output text
+          }
+          family() { basename "$1" | sed 's/:[0-9]*$//'; }
+          {
+            echo "api=$(register "$(family "$BEFORE_API")")"
+            echo "mcp=$(register "$(family "$BEFORE_MCP")")"
+            echo "job=$(register "$JOB_FAMILY")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Migrate and set the database logins
+        env:
+          JOB: ${{ steps.register.outputs.job }}
+          SEED: ${{ inputs.seed && 'true' || 'false' }}
+        run: |
+          run_job() {
+            network=$(jq -c '{awsvpcConfiguration: {subnets: .subnets,
+              securityGroups: .security_groups, assignPublicIp: "ENABLED"}}' <<< "$JOB_NETWORK")
+            overrides=$(jq -nc --arg module "$1" \
+              '{containerOverrides: [{name: "app", command: ["python", "-m", $module]}]}')
+            task=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$JOB" \
+              --launch-type FARGATE --network-configuration "$network" --overrides "$overrides" \
+              --query 'tasks[0].taskArn' --output text)
+            aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$task"
+            code=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" \
+              --query 'tasks[0].containers[0].exitCode' --output text)
+            if [ "$code" != "0" ]; then
+              aws logs get-log-events --log-group-name "/relay/$JOB_FAMILY" \
+                --log-stream-name "app/app/${task##*/}" --limit 50 \
+                --query 'events[].message' --output text || true
+              echo "::error::$1 exited with $code"
+              return 1
+            fi
+          }
+          run_job relay_support_agents.db.deploy
+          if [ "$SEED" = "true" ]; then run_job relay_support_agents.db.seed; fi
+
+      - name: Roll both services onto the new revisions
+        id: rollout
+        env:
+          NEW_API: ${{ steps.register.outputs.api }}
+          NEW_MCP: ${{ steps.register.outputs.mcp }}
+        run: |
+          echo "started=true" >> "$GITHUB_OUTPUT"
+          aws ecs update-service --cluster "$CLUSTER" --service "$MCP_SERVICE" --task-definition "$NEW_MCP" > /dev/null
+          aws ecs update-service --cluster "$CLUSTER" --service "$API_SERVICE" --task-definition "$NEW_API" > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$MCP_SERVICE" "$API_SERVICE"
+          # The circuit breaker may have rolled a deployment back: check what runs now.
+          for pair in "$MCP_SERVICE=$NEW_MCP" "$API_SERVICE=$NEW_API"; do
+            service=${pair%%=*} wanted=${pair#*=}
+            running=$(aws ecs describe-services --cluster "$CLUSTER" --services "$service" \
+              --query "services[0].deployments[?status=='PRIMARY'].taskDefinition | [0]" --output text)
+            if [ "$running" != "$wanted" ]; then
+              echo "::error::$service runs $running, not $wanted: ECS rolled the deployment back"
+              exit 1
+            fi
+          done
+
+      - name: Smoke test the live demo (3 scenarios)
+        run: uv run python tests/smoke/run.py "$DEMO_URL"
+
+      - name: Roll back to the previous revisions
+        if: failure() && steps.rollout.outputs.started == 'true'
+        env:
+          BEFORE_API: ${{ steps.before.outputs.api }}
+          BEFORE_MCP: ${{ steps.before.outputs.mcp }}
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$MCP_SERVICE" --task-definition "$BEFORE_MCP" > /dev/null
+          aws ecs update-service --cluster "$CLUSTER" --service "$API_SERVICE" --task-definition "$BEFORE_API" > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$MCP_SERVICE" "$API_SERVICE"
+          echo "::error::The deploy failed; both services are back on $BEFORE_API and $BEFORE_MCP. Migrations aren't rolled back."
