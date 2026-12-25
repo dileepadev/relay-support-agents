@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -61,6 +61,14 @@ e2e: ## Playwright end to end on a fresh seed (scripted model, no cost; needs LO
 	$(MAKE) seed local-users
 	cd web && E2E_API_DATABASE_URL=postgresql://relay_api:$$LOCAL_API_DB_PASSWORD@$(E2E_DB_HOST) \
 		E2E_MCP_DATABASE_URL=postgresql://relay_mcp:$$LOCAL_MCP_DB_PASSWORD@$(E2E_DB_HOST) npm run e2e
+
+LOAD_VUS ?= 100
+LOAD_DURATION ?= 2m
+load-test: ## k6: LOAD_VUS concurrent conversations for LOAD_DURATION (scripted model, no cost; needs LOCAL_*_DB_PASSWORD)
+	$(MAKE) seed local-users
+	LOAD_API_DATABASE_URL=postgresql://relay_api:$$LOCAL_API_DB_PASSWORD@$(E2E_DB_HOST) \
+		LOAD_MCP_DATABASE_URL=postgresql://relay_mcp:$$LOCAL_MCP_DB_PASSWORD@$(E2E_DB_HOST) \
+		VUS=$(LOAD_VUS) DURATION=$(LOAD_DURATION) uv run python tests/load/run.py
 
 staff-password: ## Hash a staff password for STAFF_ACCOUNTS (reads it from stdin)
 	@uv run python -m relay_support_agents.api.sessions

@@ -16,6 +16,22 @@ Entry template:
 
 ---
 
+## 2026-12-25: Phase 3 stack A, the app's operations side (#44, #45, #46, #55, #54)
+
+- Asked: start Phase 3 while the #41 runs finish, in three stacks, with the agent deciding blocking questions and recording them under "Choices made" in each PR. At $0: the local stack and a scripted model only.
+- Agent got wrong:
+  - The local Langfuse took port 3100, which `make e2e` uses for the web app; it moved to 3200 (#124).
+  - The ops metrics counted 6 tool calls for 3, because handoffs are audited as agent rows too; tool calls are now the `agent:` rows only.
+  - The handoff node sent a turn to code escalation without an edge for it, a `KeyError` in the first kill-switch test.
+  - A commented `.env.example` line containing `=` broke the pricing test's parser.
+  - The export test first reported C-101's own phone number as another customer's: the seed generator reuses its 100 fictional numbers.
+  - The first retention test rewrote audit timestamps to make rows old, which breaks the very chain it checks; it now runs the job "a year on" instead.
+  - The first chaos test waited for a `ticket_created` event; the API calls it `handoff`.
+  - Profiling the API under py-spy left an API process running after the run hung; it was stopped by hand, and the load runner now kills a server that ignores SIGTERM.
+- Caught by: the failing tests, the ops test's counts, and `pgrep` after the hung run.
+- Verified: `make lint test` on each branch (914 tests on the top one); `make e2e` on #125; the load test at 5, 25 and 100 concurrent conversations.
+- Lesson: a load test on a scripted model measures our servers alone. One API process tops out near 8 turns per second on this laptop, so at 100 conversations a turn's latency is almost all queueing. Never test a hash chain's retention by editing the rows the chain covers.
+
 ## 2026-12-25: Phase 2 completion on a local model (#111, #41, #35, #36, #39, #34, #37, #38, v0.5.0)
 
 - Asked: complete Phase 2 before Phase 3, at zero LLM spend. The maintainer chose a local Ollama model for every paid run, waived hand-written labels and conclusions for Phase 2, and let the agent decide blocking questions, recorded under "Choices made" in each PR.

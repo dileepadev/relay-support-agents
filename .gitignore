@@ -24,3 +24,6 @@ evals/recordings-local/
 evals/reports/smoke/
 evals/reports/nightly/
 evals/redteam/drafts/
+
+# Load test output (make load-test)
+tests/load/results/
