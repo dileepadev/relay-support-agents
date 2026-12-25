@@ -24,6 +24,7 @@ from relay_support_agents.domain.policy import load_policy
 from relay_support_agents.llm.factory import build_llm_client
 from relay_support_agents.llm.scripted import script_for
 from relay_support_agents.observability.logging import configure_logging
+from relay_support_agents.observability.tracing import configure_tracing
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 
@@ -85,9 +86,14 @@ def main() -> None:
     api = ApiSettings()  # type: ignore[call-arg]
     address = urlsplit(os.environ.get("API_URL", DEFAULT_URL))
     app = lifespan_app(settings, api)()
-    uvicorn.run(
-        app, host=address.hostname or "127.0.0.1", port=address.port or 8000, log_config=None
-    )
+    tracing = configure_tracing(settings, "relay-agent-api")  # off without an OTLP endpoint
+    try:
+        uvicorn.run(
+            app, host=address.hostname or "127.0.0.1", port=address.port or 8000, log_config=None
+        )
+    finally:
+        if tracing is not None:
+            tracing.shutdown()  # sends the spans still queued
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ from relay_support_agents.agents.orchestrator import (
 )
 from relay_support_agents.agents.resume import Resume
 from relay_support_agents.agents.state import CaseState, Line, Speaker
+from relay_support_agents.agents.telemetry import end_turn, turn_span
 from relay_support_agents.config import AgentMode
 from relay_support_agents.mcp_server.services.tickets import EscalationReason
 
@@ -68,25 +69,31 @@ class Conversation:
         return await self.run({"message": "", "resume": event.as_state()}, deps)
 
     async def run(self, given: TurnState, deps: GraphDeps) -> TurnReply:
-        try:
-            with anyio.fail_after(deps.budgets.turn_seconds):
-                state: dict[str, Any] = await self.graph.ainvoke(given, self.config, context=deps)
-        except TimeoutError:
-            return await self.timed_out()
+        """One turn, traced as one trace (design §8.9)."""
+        with turn_span(deps.conversation_id, deps.agent_mode, given.get("resume")) as current:
+            try:
+                with anyio.fail_after(deps.budgets.turn_seconds):
+                    state: dict[str, Any] = await self.graph.ainvoke(
+                        given, self.config, context=deps
+                    )
+            except TimeoutError:
+                return await self.timed_out()
+            usage = self.log_usage()
+            end_turn(current, state, deps.budgets, usage)
         single = deps.agent_mode == AgentMode.SINGLE  # one agent: no agent path to grade
         return TurnReply(
             text=state["reply"],
             agents=() if single else tuple(state.get("agents", [])),
             asks_confirmation=bool(state.get("asks_confirmation")),
             cost_usd=Decimal(state.get("cost", "0")),
-            usage=self.log_usage(),
+            usage=usage,
             result=ActionResult.model_validate_json(json.dumps(state["result"]))
             if state.get("result")
             else None,
         )
 
     def log_usage(self) -> TurnUsage:
-        """The turn's tokens and cache-hit rate per role, logged for traces."""
+        """The turn's tokens, cost and cache-hit rate per role, logged for CloudWatch."""
         usage = self.meter.take() if self.meter else {}
         for role, used in sorted(usage.items()):
             logger.info(
@@ -98,6 +105,7 @@ class Conversation:
                     "calls": used.calls,
                     "prompt_tokens": used.prompt_tokens,
                     "output_tokens": used.output_tokens,
+                    "cost_usd": str(used.cost_usd),
                     "cache_hit_rate": round(used.cache_hit_rate, 3),
                 },
             )

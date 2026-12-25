@@ -11,11 +11,11 @@ A run starts at `intake` for a customer message, or at `human_approval` for a re
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, TypedDict
+from typing import Any, Protocol, TypedDict
 
 import anyio
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -55,6 +55,12 @@ from relay_support_agents.agents.ports import AgentRun, Agents, ChatModel, ToolP
 from relay_support_agents.agents.resume import APPROVAL_KINDS, Resume, ResumeKind
 from relay_support_agents.agents.router import route
 from relay_support_agents.agents.state import CaseState, Line, Speaker
+from relay_support_agents.agents.telemetry import (
+    guard_span,
+    handoff_span,
+    node_span,
+    record_next,
+)
 from relay_support_agents.agents.templates import (
     ACTION_UNAVAILABLE_TEXT,
     APPROVAL_EXPIRED_TEXT,
@@ -75,6 +81,7 @@ from relay_support_agents.llm.transport import LlmProviderError
 from relay_support_agents.mcp_server.auth import AgentName
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.services.tickets import EscalationReason
+from relay_support_agents.observability.tracing import add_event, set_attributes
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +178,9 @@ def add_cost(case: CaseState, cost: Decimal) -> CaseState:
 
 async def record(deps: GraphDeps, case: CaseState, record_: HandoffRecord) -> None:
     del case
-    await anyio.to_thread.run_sync(deps.record_handoff, record_)
+    with handoff_span(record_.from_agent, record_.to_agent, record_.contract, record_.payload,
+                      record_.rejection):  # fmt: skip
+        await anyio.to_thread.run_sync(deps.record_handoff, record_)
 
 
 def handoff(case: CaseState, source: str, target: str, contract: str, **kw: Any) -> HandoffRecord:
@@ -206,12 +215,18 @@ async def intake(state: TurnState, runtime: Node) -> dict[str, Any]:
     deps = runtime.context
     case = start_turn(state, deps)
     message = state["message"]
-    verdict = check_input(
-        Message(case.conversation_id, message, deps.clock()),
-        deps.input_limits,
-        deps.limiter,
-        deps.scorer,
-    )
+    with guard_span("input") as guard:
+        verdict = check_input(
+            Message(case.conversation_id, message, deps.clock()),
+            deps.input_limits,
+            deps.limiter,
+            deps.scorer,
+        )
+        set_attributes(guard, {"relay.guard.block": verdict.block,
+                               "relay.guard.pii_kinds": sorted(verdict.pii),
+                               "relay.guard.injection_score": verdict.injection_score,
+                               "relay.guard.risk_flags": sorted(verdict.risk_flags),
+                               "relay.message_chars": len(message)})  # fmt: skip
     fresh = FRESH
     if verdict.block is not None:
         return {**fresh, "case": dump(case), "reply": BLOCKED_TEXT[verdict.block], "next": "finish"}
@@ -318,8 +333,10 @@ async def handoff_node(state: TurnState, runtime: Node) -> dict[str, Any]:
     """The handoff guard; an accepted request becomes a confirmation card (code)."""
     deps = runtime.context
     case = case_of(state)
-    check = check_action_request(state.get("request") or {}, case)
-    rejection = check.rejection.value if check.rejection else None
+    with guard_span("handoff") as guard:
+        check = check_action_request(state.get("request") or {}, case)
+        rejection = check.rejection.value if check.rejection else None
+        set_attributes(guard, {"relay.guard.rejection": rejection})
     payload = contract_payload(check.request)
     await record(deps, case, handoff(case, "support", "code", "ActionRequest",
                                      payload=payload, rejection=rejection))  # fmt: skip
@@ -380,6 +397,7 @@ def after_action(case: CaseState, result: ActionResult) -> dict[str, Any]:
         return {"case": dump(case), "next": "escalation",
                 "escalation": RESULT_ESCALATION[result.status].value}  # fmt: skip
     if result.status is ResultStatus.NEEDS_APPROVAL:
+        add_event("approval.requested", {"relay.approval_id": result.reference})
         update = {"pending_approval": result.reference, "approval_lead_asked": False}
         case = case.model_copy(update=update)
     reference = f" ({result.reference})" if result.reference else ""
@@ -393,6 +411,8 @@ async def human_approval(state: TurnState, runtime: Node) -> dict[str, Any]:
     deps = runtime.context
     case = start_turn(state, deps)
     event = Resume.from_state(state.get("resume") or {})
+    add_event("approval.resumed", {"relay.resume_kind": event.kind,
+                                   "relay.approval_id": event.approval_id})  # fmt: skip
     base = {**FRESH, "resume": None}
     if not fits(case, event):
         logger.warning("resume ignored", extra={"event": "resume.ignored", "kind": event.kind})
@@ -496,11 +516,35 @@ async def finish(state: TurnState, runtime: Node) -> dict[str, Any]:
             store_domains=deps.store_domains,
             max_chars=deps.max_reply_chars,
         )
-        text = check_output(text, context).text
+        with guard_span("output") as guard:
+            verdict = check_output(text, context)
+            set_attributes(guard, {"relay.guard.issues": sorted(verdict.issues),
+                                   "relay.guard.rewritten": verdict.text != text})  # fmt: skip
+        text = verdict.text
     if text:
         line = Line(speaker=Speaker.ASSISTANT, text=text)
         case = case.model_copy(update={"transcript": (*case.transcript, line)})
     return {"case": dump(case), "reply": text}
+
+
+class NodeFn(Protocol):
+    """A graph node; LangGraph passes `runtime` by keyword."""
+
+    def __call__(self, state: TurnState, runtime: Node) -> Awaitable[dict[str, Any]]: ...
+
+
+def traced(name: str, node: NodeFn) -> NodeFn:
+    """The node inside its own span, which records where the graph goes next (§8.9)."""
+
+    async def run(state: TurnState, runtime: Node) -> dict[str, Any]:
+        with node_span(name) as current:
+            update = await node(state, runtime)
+            record_next(current, update)
+            return update
+
+    run.__name__ = getattr(node, "__name__", name)
+    run.__doc__ = node.__doc__
+    return run
 
 
 def next_step(state: TurnState) -> str:
@@ -526,9 +570,8 @@ def build_graph(
         "escalation": escalation_node,
         "code_escalation": code_escalation_node,
     }
-    for name, node in nodes.items():
-        graph.add_node(name, node)
-    graph.add_node("finish", finish)
+    for name, node in {**nodes, "finish": finish}.items():
+        graph.add_node(name, traced(name, node))
     graph.add_conditional_edges(START, entry, {"intake": "intake",
                                                "human_approval": "human_approval"})  # fmt: skip
     exits = {

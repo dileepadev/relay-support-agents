@@ -40,6 +40,7 @@ from relay_support_agents.domain.policy import CURRENT_POLICY, load_policy
 from relay_support_agents.llm.client import LlmClient
 from relay_support_agents.llm.factory import build_llm_client
 from relay_support_agents.observability.logging import configure_logging
+from relay_support_agents.observability.tracing import configure_tracing
 
 logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
@@ -259,7 +260,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         cache.put(spec, result)
         return result
 
-    results = asyncio.run(run_all(specs, run, options.concurrency))
+    tracing = configure_tracing(settings, "relay-evals") if settings else None
+    try:
+        results = asyncio.run(run_all(specs, run, options.concurrency))
+    finally:
+        if tracing is not None:
+            tracing.shutdown()  # sends the spans still queued
     judge = judge_summary(results, llm if options.judge else None)
     path = write_report(options.reports_dir, meta, results, Extras(judge=judge))
     logger.info("report written to %s", path)

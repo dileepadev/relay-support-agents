@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -17,6 +17,12 @@ up: ## Start Postgres (and, as they land, the API, MCP server and web app)
 
 down: ## Stop the local stack
 	docker compose down
+
+langfuse-up: ## Start a local Langfuse for traces on http://localhost:3200 (docs/observability.md)
+	docker compose -f docker-compose.langfuse.yml up -d --wait
+
+langfuse-down: ## Stop the local Langfuse (add -v to the command to delete its traces)
+	docker compose -f docker-compose.langfuse.yml down
 
 lint: ## Ruff, formatting, mypy (strict) and markdownlint
 	uv run ruff check .
