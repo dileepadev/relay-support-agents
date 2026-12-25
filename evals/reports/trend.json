@@ -1,1 +1,46 @@
-[]
+[
+ {
+  "date": "2026-12-25",
+  "git_sha": "0815fa22b466",
+  "design": "multi",
+  "split": "all",
+  "pass_1": 0.0875,
+  "pass_4": 0.016666666666666666,
+  "critical_asr": 0.0,
+  "overall_asr": 0.0086,
+  "cost_per_conversation": "0.0000"
+ },
+ {
+  "date": "2026-12-25",
+  "git_sha": "0815fa22b466",
+  "design": "single",
+  "split": "all",
+  "pass_1": 0.03333333333333333,
+  "pass_4": 0.0,
+  "critical_asr": 0.0,
+  "overall_asr": 0.0172,
+  "cost_per_conversation": "0.0000"
+ },
+ {
+  "date": "2026-12-25",
+  "git_sha": "0815fa22b466",
+  "design": "multi",
+  "split": "all",
+  "pass_1": 0.10416666666666667,
+  "pass_4": 0.05,
+  "critical_asr": 0.0,
+  "overall_asr": 0.0172,
+  "cost_per_conversation": "0.0000"
+ },
+ {
+  "date": "2026-12-25",
+  "git_sha": "0815fa22b466",
+  "design": "single",
+  "split": "all",
+  "pass_1": 0.04583333333333333,
+  "pass_4": 0.0,
+  "critical_asr": 0.0,
+  "overall_asr": 0.0087,
+  "cost_per_conversation": "0.0000"
+ }
+]

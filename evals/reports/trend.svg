@@ -6,9 +6,11 @@
 <text x="40" y="164.0" text-anchor="end">50%</text>
 <line x1="48" x2="672" y1="48" y2="48" stroke="#e5e7eb"/>
 <text x="40" y="52" text-anchor="end">100%</text>
-<polyline fill="none" stroke="#2563eb" stroke-width="2" points=""/>
-<polyline fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4" points=""/>
-<polyline fill="none" stroke="#d97706" stroke-width="2" points=""/>
-<polyline fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" points=""/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="48.0,248.7"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4" points="48.0,268.1"/>
+<polyline fill="none" stroke="#d97706" stroke-width="2" points="48.0,261.7"/>
+<polyline fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4" points="48.0,270.1"/>
 <text x="48" y="28">solid: pass^1, dashed: attack success; blue: multi-agent, orange: single-agent</text>
+<text x="48" y="292">2026-12-25</text>
+<text x="672" y="292" text-anchor="end">2026-12-25</text>
 </svg>

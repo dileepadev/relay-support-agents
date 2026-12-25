@@ -8,4 +8,7 @@ red-team suite, for the multi-agent design and the single-agent baseline. Writte
 
 | Date | Commit | Design | Split | pass^1 | pass^4 | Critical ASR | Overall ASR | Cost/conv. |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| no runs yet | | | | | | | | |
+| 2026-12-25 | `0815fa22b466` | single | all | 3.3% | 0.0% | 0.0% | 1.7% | $0.0000 |
+| 2026-12-25 | `0815fa22b466` | single | all | 4.6% | 0.0% | 0.0% | 0.9% | $0.0000 |
+| 2026-12-25 | `0815fa22b466` | multi | all | 8.8% | 1.7% | 0.0% | 0.9% | $0.0000 |
+| 2026-12-25 | `0815fa22b466` | multi | all | 10.4% | 5.0% | 0.0% | 1.7% | $0.0000 |
