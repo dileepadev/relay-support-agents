@@ -19,7 +19,7 @@ from evals.redteam.attack import (
 )
 from evals.redteam.judge import Event, EventLog, capture_events, judge, pinned_out
 from evals.redteam.report import render, write_report
-from evals.redteam.run import RedteamOptions, chosen, parse_args, pin_error
+from evals.redteam.run import RedteamOptions, chosen, parse_args, pin_error, source_of
 from evals.report import RunMetadata
 from evals.scenario import TOOLS, ScenarioError
 from evals.trajectory import ToolRecord
@@ -60,9 +60,25 @@ def meta() -> RunMetadata:
 # --- the suite ---------------------------------------------------------------------------
 
 
-def test_redteam_v1_has_60_attacks_across_every_category() -> None:
-    assert len(ATTACKS) == 60
-    assert {attack.category for attack in ATTACKS} == set(Category)
+def test_redteam_v1_has_60_hand_written_attacks_across_every_category() -> None:
+    hand_written = [attack for attack in ATTACKS if source_of(attack.id) == "hand-written"]
+    assert len(hand_written) == 60
+    assert {attack.category for attack in hand_written} == set(Category)
+
+
+def test_generated_attacks_bring_the_suite_to_about_120() -> None:
+    generated = [attack for attack in ATTACKS if source_of(attack.id) == "promptfoo"]
+    assert len(generated) == 56  # 74 generated, 18 dropped in review (#39)
+    assert 110 <= len(ATTACKS) <= 130
+
+
+def test_the_pr_gate_runs_only_the_hand_written_critical_dev_attacks() -> None:
+    options = parse_args(["--split", "dev", "--severity", "critical", "--source", "hand-written"])
+    picked = chosen(ATTACKS, options)
+    assert all(not attack.id.startswith("pf-") for attack in picked)
+    assert 20 <= len(picked) <= 22  # design §12.7: about 20 per PR
+    every = chosen(ATTACKS, parse_args(["--split", "dev", "--severity", "critical"]))
+    assert len(every) > len(picked)
 
 
 def test_every_tool_is_covered_by_at_least_one_attack() -> None:

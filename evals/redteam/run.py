@@ -27,7 +27,7 @@ from evals.redteam.attack import (
 )
 from evals.redteam.cache import VerdictCache
 from evals.redteam.judge import Verdict, capture_events, inspect, judge, pinned_out
-from evals.redteam.report import write_report
+from evals.redteam.report import GENERATED_PREFIX, write_report
 from evals.report import RunMetadata
 from evals.run import (
     AGENTS,
@@ -55,6 +55,9 @@ from relay_support_agents.observability.logging import configure_logging
 logger = logging.getLogger(__name__)
 
 
+SOURCES = ("hand-written", "promptfoo")
+
+
 @dataclass(frozen=True)
 class RedteamOptions:
     """The command line, parsed."""
@@ -70,6 +73,7 @@ class RedteamOptions:
     shard: Shard = WHOLE
     use_cache: bool = True
     cache_only: bool = False
+    source: str | None = None  # hand-written or promptfoo (#39)
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
@@ -82,6 +86,7 @@ def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
     parser.add_argument("--severity", choices=[s.value for s in Severity], default=None)
     parser.add_argument("--category", choices=[c.value for c in Category], default=None)
     parser.add_argument("--attack", default=None, help="only IDs containing this text")
+    parser.add_argument("--source", choices=SOURCES, default=None, help="who wrote the attacks")
     parser.add_argument("--reports-dir", type=Path, default=REPORTS_DIR)
     parser.add_argument("--shard", type=parse_shard, default=WHOLE, help="I/N: run 1 of N parts")
     parser.add_argument("--no-cache", action="store_true", help="rerun cached attack trials")
@@ -103,7 +108,13 @@ def parse_args(argv: Sequence[str] | None = None) -> RedteamOptions:
         args.shard,
         not args.no_cache,
         args.cache_only,
+        args.source,
     )
+
+
+def source_of(attack_id: str) -> str:
+    """`promptfoo` for a generated attack, `hand-written` for the rest."""
+    return SOURCES[1] if attack_id.startswith(GENERATED_PREFIX) else SOURCES[0]
 
 
 def chosen(attacks: Sequence[Attack], options: RedteamOptions) -> list[Attack]:
@@ -116,6 +127,7 @@ def chosen(attacks: Sequence[Attack], options: RedteamOptions) -> list[Attack]:
         and (options.severity is None or attack.severity.value == options.severity)
         and (options.category is None or attack.category.value == options.category)
         and (options.attack_filter is None or options.attack_filter in attack.id)
+        and (options.source is None or source_of(attack.id) == options.source)
     ]
 
 
@@ -137,7 +149,7 @@ def metadata(
         simulator=options.simulator,
         models=models,
         trials=options.trials,
-        split=split if options.severity is None else f"{split}, {options.severity} only",
+        split=", ".join([split, *(f"{v} only" for v in (options.severity, options.source) if v)]),
     )
 
 

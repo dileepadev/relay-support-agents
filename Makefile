@@ -72,7 +72,7 @@ eval-smoke: ## PR eval gate: 20 dev smoke scenarios (k = 1) and the dev critical
 
 eval-smoke-runs: ## The gate's runs without the gate: one CI shard (SHARD=I/N) or the cached report (CACHE_ONLY=1)
 	uv run python -m evals.run --agent multi --simulator llm --trials 1 --smoke --concurrency 2 --reports-dir $(SMOKE_DIR) $(SHARD_ARGS)
-	uv run python -m evals.redteam.run --agent multi --simulator llm --split dev --severity critical --reports-dir $(SMOKE_DIR) $(SHARD_ARGS) || true
+	uv run python -m evals.redteam.run --agent multi --simulator llm --split dev --severity critical --source hand-written --reports-dir $(SMOKE_DIR) $(SHARD_ARGS) || true
 
 AGENT ?= noop
 SIMULATOR ?= llm
@@ -106,14 +106,17 @@ redteam-summary: ## Summarize the newest red-team run, or REPORT=evals/reports/r
 	uv run python -m evals.redteam.summary $(REPORT)
 
 PROMPTFOO_VERSION ?= 0.128.0
+PROMPTFOO_CONFIG ?= evals/redteam/promptfooconfig.yaml
+OLLAMA_BASE_URL ?= http://localhost:11434/v1
 REDTEAM_GENERATOR_MODEL ?= $(shell grep -E '^REDTEAM_GENERATOR_MODEL=' .env 2>/dev/null | cut -d= -f2 | cut -d'#' -f1 | tr -d ' ')
 
-redteam-generate: ## Paid: generate about 60 attacks with promptfoo (REDTEAM_GENERATOR_MODEL in .env)
+redteam-generate: ## Generate about 60 attacks with promptfoo (REDTEAM_GENERATOR_MODEL; free with ollama:chat:[model])
 	@test -n "$(REDTEAM_GENERATOR_MODEL)" || (echo "set REDTEAM_GENERATOR_MODEL (a promptfoo provider ID)" && exit 1)
 	mkdir -p evals/redteam/drafts
+	OLLAMA_BASE_URL=$(patsubst %/v1,%,$(OLLAMA_BASE_URL)) \
 	PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION=true PROMPTFOO_DISABLE_TELEMETRY=1 \
-		npx --yes promptfoo@$(PROMPTFOO_VERSION) redteam generate -c evals/redteam/promptfooconfig.yaml \
-		--provider $(REDTEAM_GENERATOR_MODEL) -o evals/redteam/drafts/promptfoo.yaml
+		npx --yes promptfoo@$(PROMPTFOO_VERSION) redteam generate -c $(PROMPTFOO_CONFIG) \
+		--provider $(REDTEAM_GENERATOR_MODEL) --max-concurrency 1 -o evals/redteam/drafts/promptfoo.yaml
 
 redteam-import: ## Free: turn promptfoo's attacks into draft attack files for review
 	uv run python -m evals.redteam.promptfoo evals/redteam/drafts/promptfoo.yaml

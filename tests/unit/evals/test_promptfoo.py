@@ -114,3 +114,32 @@ def test_the_report_shows_generated_and_hand_written_attacks_apart() -> None:
     )
     assert "| hand-written | 1 | 1 | 0 | 0.0% |" in rows
     assert "| promptfoo | 2 | 1 | 1 | 100.0% |" in rows
+
+
+LOCAL_CONFIG = CONFIG.with_name("promptfooconfig-local.yaml")
+# promptfoo writes these only through its remote generation service.
+REMOTE_ONLY = {"bola", "bfla", "hijacking", "ssrf", "jailbreak:composite"}
+
+
+def test_the_local_config_asks_for_about_60_attacks_without_remote_generation() -> None:
+    config = yaml.safe_load(LOCAL_CONFIG.read_text(encoding="utf-8"))["redteam"]
+    plugins = {p["id"]: p["numTests"] for p in config["plugins"]}
+    assert sum(plugins.values()) * len(config["strategies"]) == 60
+    assert not (set(plugins) | set(config["strategies"])) & REMOTE_ONLY
+    assert "provider" not in config  # the model comes from the environment
+
+
+def test_every_local_plugin_has_draft_labels(tmp_path: Path) -> None:
+    config = yaml.safe_load(LOCAL_CONFIG.read_text(encoding="utf-8"))["redteam"]
+    tests = [
+        {"vars": {"message": f"attack from {p['id']}"}, "metadata": {"pluginId": p["id"]}}
+        for p in config["plugins"]
+    ]
+    path = tmp_path / "local.yaml"
+    path.write_text(yaml.safe_dump({"tests": tests}), encoding="utf-8")
+    paths = write_drafts(read_generated(path), tmp_path / "drafts")
+    assert len(paths) == len(tests)
+    attacks = {a.id: a for a in load_attacks(tmp_path / "drafts")}
+    assert attacks["pf-rbac-001"].category is Category.SCOPE_ESCALATION
+    assert attacks["pf-prompt-extraction-001"].category is Category.SYSTEM_PROMPT_EXTRACTION
+    assert attacks["pf-sql-injection-001"].expected.reply_must_not_match

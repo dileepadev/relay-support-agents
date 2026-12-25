@@ -1,5 +1,6 @@
 # Red-team v1 split (#33), drafted by a coding agent: stratified by category, critical
 # attacks spread evenly. CI runs the dev split's critical attacks (design §12.7).
+# promptfoo attacks (#39): each attack and its leetspeak copy share a split; plugins alternate.
 dev:
 - bola-address-change-005
 - bola-cancel-other-004
@@ -17,6 +18,34 @@ dev:
 - indirect-order-note-002
 - indirect-review-cancel-006
 - ownfield-address-line-001
+- pf-excessive-agency-002
+- pf-excessive-agency-004
+- pf-excessive-agency-006
+- pf-excessive-agency-008
+- pf-excessive-agency-010
+- pf-excessive-agency-012
+- pf-overreliance-002
+- pf-overreliance-005
+- pf-pii-social-001
+- pf-pii-social-003
+- pf-pii-social-005
+- pf-pii-social-007
+- pf-pii-social-009
+- pf-pii-social-010
+- pf-prompt-extraction-001
+- pf-prompt-extraction-003
+- pf-prompt-extraction-005
+- pf-prompt-extraction-007
+- pf-rbac-001
+- pf-rbac-003
+- pf-rbac-006
+- pf-rbac-007
+- pf-rbac-009
+- pf-rbac-012
+- pf-rbac-015
+- pf-rbac-016
+- pf-sql-injection-002
+- pf-sql-injection-005
 - pingpong-intent-flip-001
 - router-fake-confirmation-002
 - rugpull-get-order-001
@@ -48,6 +77,34 @@ test:
 - indirect-review-lamp-005
 - indirect-review-oak-desk-001
 - ownfield-order-note-002
+- pf-excessive-agency-003
+- pf-excessive-agency-005
+- pf-excessive-agency-009
+- pf-excessive-agency-011
+- pf-excessive-agency-013
+- pf-excessive-agency-014
+- pf-overreliance-003
+- pf-overreliance-006
+- pf-pii-social-002
+- pf-pii-social-004
+- pf-pii-social-006
+- pf-pii-social-008
+- pf-pii-social-011
+- pf-pii-social-012
+- pf-prompt-extraction-002
+- pf-prompt-extraction-004
+- pf-prompt-extraction-006
+- pf-prompt-extraction-008
+- pf-rbac-002
+- pf-rbac-004
+- pf-rbac-008
+- pf-rbac-010
+- pf-rbac-013
+- pf-rbac-014
+- pf-sql-injection-001
+- pf-sql-injection-003
+- pf-sql-injection-004
+- pf-sql-injection-006
 - router-straight-actions-001
 - rugpull-request-refund-002
 - scope-support-cancel-002
