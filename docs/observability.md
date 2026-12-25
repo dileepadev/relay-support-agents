@@ -68,7 +68,7 @@ fields @timestamp, level, logger, message
 
 ## Run Langfuse locally
 
-`docker-compose.langfuse.yml` runs Langfuse 4.105.0 with its own Postgres, ClickHouse, Redis and MinIO. Only the web UI is published, on `127.0.0.1:3100`, and Langfuse's usage telemetry is off. It needs about 4 GB of free memory.
+`docker-compose.langfuse.yml` runs Langfuse 4.105.0 with its own Postgres, ClickHouse, Redis and MinIO. Only the web UI is published, on `127.0.0.1:3200` (the web app uses 3000 and `make e2e` 3100), and Langfuse's usage telemetry is off. It needs about 4 GB of free memory.
 
 1. Start it and wait until it's healthy:
 
@@ -79,12 +79,12 @@ fields @timestamp, level, logger, message
 2. Point the app at it in `.env`. The project, key pair and login are created on first start, and are fixed local-only values:
 
    ```bash
-   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:3100/api/public/otel
+   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:3200/api/public/otel
    LANGFUSE_PUBLIC_KEY=pk-lf-relay-local
    LANGFUSE_SECRET_KEY=sk-lf-relay-local
    ```
 
-3. Run the API or an eval, then open <http://localhost:3100> and sign in as `admin@example.com` with the password `relay-local-only`. Traces are under **Tracing**; a conversation's turns are grouped under **Sessions**.
+3. Run the API or an eval, then open <http://localhost:3200> and sign in as `admin@example.com` with the password `relay-local-only`. Traces are under **Tracing**; a conversation's turns are grouped under **Sessions**.
 4. Stop it with `make langfuse-down`. To delete its stored traces too, run `docker compose -f docker-compose.langfuse.yml down -v`.
 
 These values are for a Langfuse that only this machine can reach. For a shared or hosted Langfuse, use its endpoint and a project key pair from its settings, kept in a secrets store, never in the repository.

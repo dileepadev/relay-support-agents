@@ -18,7 +18,7 @@ up: ## Start Postgres (and, as they land, the API, MCP server and web app)
 down: ## Stop the local stack
 	docker compose down
 
-langfuse-up: ## Start a local Langfuse for traces on http://localhost:3100 (docs/observability.md)
+langfuse-up: ## Start a local Langfuse for traces on http://localhost:3200 (docs/observability.md)
 	docker compose -f docker-compose.langfuse.yml up -d --wait
 
 langfuse-down: ## Stop the local Langfuse (add -v to the command to delete its traces)

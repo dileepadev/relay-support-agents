@@ -215,7 +215,7 @@ def test_tracing_is_off_without_an_endpoint() -> None:
 
 def test_langfuse_gets_basic_auth_from_the_key_pair_and_the_real_time_header() -> None:
     settings = Settings.model_construct(
-        otel_exporter_otlp_endpoint="http://localhost:3100/api/public/otel",
+        otel_exporter_otlp_endpoint="http://localhost:3200/api/public/otel",
         langfuse_public_key=SecretStr("pk-lf-local"),
         langfuse_secret_key=SecretStr("sk-lf-local"),
     )
