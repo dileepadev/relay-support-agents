@@ -10,6 +10,10 @@ Limitation: a chain proves that no row was changed, inserted or removed before t
 row. Removing rows from the end is detectable only against a copy of the last hash kept
 elsewhere (for example in the logs that `append` writes).
 
+Retention (#46): `prune_before` deletes rows older than a cutoff, as the owner role, and keeps
+the last pruned row's hash in `audit_anchor`; verification then starts from that hash instead
+of `GENESIS_HASH`. It never deletes the newest row, so `append` always has a row to chain to.
+
 SECURITY-SENSITIVE (AGENTS.md, CODEOWNERS): a change here needs a line-by-line human review.
 """
 
@@ -122,9 +126,10 @@ def compute_row_hash(prev_hash: str, entry: AuditEntry) -> str:
     ).hexdigest()
 
 
-def verify_chain(rows: Iterable[AuditRow]) -> ChainCheck:
-    """Recompute the chain in ID order and report the first row that doesn't fit."""
-    expected_prev = GENESIS_HASH
+def verify_chain(rows: Iterable[AuditRow], start: str = GENESIS_HASH) -> ChainCheck:
+    """Recompute the chain in ID order and report the first row that doesn't fit; `start` is
+    the hash the first row must follow (`GENESIS_HASH`, or the anchor after pruning)."""
+    expected_prev = start
     checked = 0
     for row in rows:
         checked += 1
@@ -148,6 +153,18 @@ SELECT_ALL = (
     "SELECT id, ts, actor_type, actor_id, conversation_id, action, args_hash, result_code,"
     " policy_version, prev_hash, row_hash FROM audit_log ORDER BY id"
 )
+ANCHOR = "SELECT row_hash FROM audit_anchor WHERE id = 1"
+# The last row to prune: before the first row at or after the cutoff, and never the newest row.
+LAST_PRUNED = (
+    "SELECT id, row_hash FROM audit_log WHERE id < LEAST("
+    " (SELECT min(id) FROM audit_log WHERE ts >= %s), (SELECT max(id) FROM audit_log))"
+    " ORDER BY id DESC LIMIT 1"
+)
+SET_ANCHOR = (
+    "INSERT INTO audit_anchor (id, row_id, row_hash, pruned_at) VALUES (1, %s, %s, %s)"
+    " ON CONFLICT (id) DO UPDATE SET row_id = EXCLUDED.row_id, row_hash = EXCLUDED.row_hash,"
+    " pruned_at = EXCLUDED.pruned_at"
+)
 
 
 def append(conn: psycopg.Connection, entry: AuditEntry) -> AuditRow:
@@ -169,6 +186,30 @@ def append(conn: psycopg.Connection, entry: AuditEntry) -> AuditRow:
 def read_chain(conn: psycopg.Connection) -> list[AuditRow]:
     """Every row, in ID order."""
     return [_row(values) for values in conn.execute(SELECT_ALL)]
+
+
+def chain_start(conn: psycopg.Connection) -> str:
+    """The hash the first stored row follows: the anchor after pruning, else `GENESIS_HASH`."""
+    anchor = conn.execute(ANCHOR).fetchone()
+    return str(anchor[0]) if anchor else GENESIS_HASH
+
+
+def verify_stored(conn: psycopg.Connection) -> ChainCheck:
+    """Verify the chain as stored, from its anchor (`make verify-audit`, the ops console)."""
+    return verify_chain(read_chain(conn), chain_start(conn))
+
+
+def prune_before(conn: psycopg.Connection, cutoff: datetime, now: datetime) -> int:
+    """Delete the rows older than `cutoff` (retention, as the owner role) and anchor the chain
+    at the last one deleted; returns how many went. Serialized with `append`."""
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (APPEND_LOCK_KEY,))
+        last = conn.execute(LAST_PRUNED, (cutoff,)).fetchone()
+        if last is None:
+            return 0
+        conn.execute(SET_ANCHOR, (last[0], last[1], now))
+        deleted = conn.execute("DELETE FROM audit_log WHERE id <= %s", (last[0],))
+        return deleted.rowcount
 
 
 def _row(values: tuple[Any, ...]) -> AuditRow:

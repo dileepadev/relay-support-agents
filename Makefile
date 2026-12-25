@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -129,6 +129,9 @@ redteam-import: ## Free: turn promptfoo's attacks into draft attack files for re
 
 verify-audit: ## Recompute the audit hash chain and report the first broken link
 	uv run python -m relay_support_agents.db.verify_audit
+
+retention: ## Delete transcripts after 30 days and audit rows after a year (owner role)
+	uv run python -m relay_support_agents.db.retention
 
 pin-tools: ## Re-pin each agent's tool definitions after a deliberate tool change
 	uv run python -m relay_support_agents.agents.pinning --write

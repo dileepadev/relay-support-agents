@@ -12,7 +12,7 @@ from typing import Any
 import psycopg
 
 from relay_support_agents.api.store import rows
-from relay_support_agents.domain.audit import read_chain, verify_chain
+from relay_support_agents.domain.audit import verify_stored
 
 # Tool results that are answers, not failures: a policy "no" or a step that needs a person.
 NOT_ERRORS = ("OK", "POLICY_DENIED", "ESCALATE", "NEEDS_APPROVAL", "NEEDS_SECURE_INPUT")
@@ -162,7 +162,7 @@ def audit_search(conn: psycopg.Connection, wanted: AuditFilter) -> list[dict[str
 
 def verify_audit(conn: psycopg.Connection) -> dict[str, Any]:
     """Recompute every row's hash; the first broken row, if any (`make verify-audit`)."""
-    check = verify_chain(read_chain(conn))
+    check = verify_stored(conn)
     return {
         "ok": check.ok,
         "rows_checked": check.rows_checked,

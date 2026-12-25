@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import anyio
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 from mcp_types import Tool
 
@@ -107,6 +108,13 @@ class Runtime:
         snapshot = await self.graph.aget_state({"configurable": {"thread_id": who.conversation_id}})
         values = cast(TurnState, snapshot.values)
         return case_of(values) if values.get("case") else None
+
+    async def forget(self, conversation_id: str) -> None:
+        """Delete the conversation's checkpoints: its transcript and case (privacy, #46)."""
+        saver = self.graph.checkpointer
+        if isinstance(saver, BaseCheckpointSaver):
+            await saver.adelete_thread(conversation_id)
+        self.models.playing.pop(conversation_id, None)
 
     async def add_address_draft(self, who: Who, draft_id: str) -> None:
         """Record a draft ID in the case without opening MCP clients or calling a model."""

@@ -29,6 +29,7 @@ from relay_support_agents.api.admin import AdminDeps, admin_router
 from relay_support_agents.api.events import Before, Event, action_id, card, done, turn_events
 from relay_support_agents.api.notify import Resolved, listen, publish
 from relay_support_agents.api.ops import AuditFilter, audit_search
+from relay_support_agents.api.privacy import privacy_router
 from relay_support_agents.api.runtime import Runtime
 from relay_support_agents.api.sessions import (
     Kind,
@@ -299,6 +300,13 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
 
         return await anyio.to_thread.run_sync(call)
 
+    async def live(caller: Principal, conversation_id: str) -> Who:
+        """The caller's own conversation, unless its data was deleted (410)."""
+        who = customer_in(caller, conversation_id)
+        if await db(store.deleted, conversation_id):
+            raise HTTPException(410, "this conversation's data was deleted")
+        return who
+
     @app.get("/healthz")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -308,6 +316,8 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
         """Start a conversation as a demo persona; the session is bound to it."""
         if body.persona not in deps.api.demo_personas:
             raise HTTPException(404, "unknown persona")
+        if await db(store.customer_deleted, body.persona):
+            raise HTTPException(410, "this customer's data was deleted")
         conversation_id = await db(store.create_conversation, body.persona, "multi")
         who = Principal(Kind.CUSTOMER, body.persona, conversation_id)
         token = deps.sessions.mint(who, deps.clock())
@@ -338,12 +348,12 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
 
     @app.post("/v1/conversations/{conversation_id}/messages")
     async def message(conversation_id: str, body: SendMessage, caller: Caller) -> StreamingResponse:
-        who = customer_in(caller, conversation_id)
+        who = await live(caller, conversation_id)
         return sse(turn_stream(deps, who, lambda c: c.respond(body.text)))
 
     @app.post("/v1/conversations/{conversation_id}/handoff")
     async def handoff(conversation_id: str, caller: Caller) -> StreamingResponse:
-        who = customer_in(caller, conversation_id)
+        who = await live(caller, conversation_id)
         return sse(turn_stream(deps, who, lambda c: c.hand_off()))
 
     @app.post("/v1/conversations/{conversation_id}/confirmations/{action}")
@@ -351,7 +361,7 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
         conversation_id: str, action: str, body: Confirmation, caller: Caller
     ) -> StreamingResponse:
         """Confirm or decline the card on screen; it must still be the pending action."""
-        who = customer_in(caller, conversation_id)
+        who = await live(caller, conversation_id)
         case = await deps.runtime.case(who)
         pending = case.pending_action if case else None
         if (
@@ -366,7 +376,7 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
     @app.post("/v1/conversations/{conversation_id}/addresses")
     async def address(conversation_id: str, body: AddressForm, caller: Caller) -> dict[str, str]:
         """A new shipping address from the secure form; the agents see only its draft ID."""
-        who = customer_in(caller, conversation_id)
+        who = await live(caller, conversation_id)
         draft_id = await db(create_draft, who.customer_id, AddressInput(**body.model_dump()))
         await deps.runtime.add_address_draft(who, draft_id)
         return {"address_draft_id": draft_id}
@@ -376,7 +386,7 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
         conversation_id: str, request_id: str, body: SecureCode, caller: Caller
     ) -> StreamingResponse:
         """Check the one-time code in code; the code never reaches a model, log or trace."""
-        who = customer_in(caller, conversation_id)
+        who = await live(caller, conversation_id)
         ok = await db(verify, request_id, who.customer_id, body.code, deps.clock())
         if not ok:
             raise HTTPException(400, "that code didn't work; check it and try again")
@@ -416,7 +426,7 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
             "signals": await db(store.customer_signals, customer_id),
             "agent_path": await db(store.handoffs, conversation_id),
             "tickets": [
-                {**t, "summary_label": "AI-generated"}
+                {**t, "summary": mask_pii(t["summary"])[0], "summary_label": "AI-generated"}
                 for t in await db(store.tickets, conversation_id)
             ],
             "case_summary": list(case.events) if case else [],
@@ -477,6 +487,10 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
         staff_only(caller)
         return await db(audit_search, AuditFilter(conversation_id, customer_id, tool))
 
+    def full_transcript(case: CaseState | None) -> list[dict[str, str]]:
+        return transcript(case, masked=False)
+
+    app.include_router(privacy_router(deps.runtime, principal, deps.clock, full_transcript))
     if deps.admin is not None:
         app.include_router(admin_router(deps.admin, principal))
     return app
