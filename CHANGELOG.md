@@ -13,7 +13,9 @@ Every release also includes an **Eval results** table measured on the test split
 
 ## [Unreleased]
 
-### Added - Unreleased
+## [v0.5.0] - 2026-12-25
+
+### Added - v0.5.0
 
 - Safety ablation results on the local model (`docs/experiments.md`, `evals/reports/compare-20261225T023803Z.md`, #38): E0 to E4 on the test split with k = 1. Critical attack success falls from 4/21 (E0) to 1/21 (E1, identity from the token and the policy engine) to 0 from E2 (the tool guard) on; spotlighting and the risk flag show no measurable effect on this attack set, and the risk flag flagged none of the 30 benign conversations.
 - E11 results on the local model (`docs/experiments.md`, `evals/reports/compare-20261225T023717Z.md`, #37): both designs on the test split with k = 4. Multi-agent pass^1 0.117 and pass^4 0.033, single agent 0.042 and 0.000; no critical attack success in either, and the same medium ticket-poisoning success in both. The gap rests on 7 of 30 scenarios (sign test p ≈ 0.45), so the draft conclusion is no reliable gain on this model.
@@ -45,7 +47,7 @@ Every release also includes an **Eval results** table measured on the test split
 - Handoff contracts (`agents/contracts.py`) and the handoff guard (`agents/handoff.py`): invalid or unconfirmed `ActionRequest`s never reach Actions; code renders the confirmation card and reads the customer's yes or no (`agents/templates.py`); every handoff is written to `handoffs` and the audit log; address drafts are validated in code (`domain/address_drafts.py`, migration 0005) (refs #26)
 - Per-agent MCP tokens and tool lists: each agent gets a 5-minute token with only its scopes, loads only its tools, and refuses to start if their pinned hash changes; `make pin-tools` re-pins (refs #22)
 
-### Fixed - Unreleased
+### Fixed - v0.5.0
 
 - Red-team reports put each success reason in inline code, so an email address or link an attack leaked stays plain text instead of breaking markdownlint (`evals/redteam/report.py`, #38).
 - The Support prompt gives the lookup order for a refund (`get_order`, then `check_refund_eligibility`, then the request with its refundable amount) and asks for a tool call instead of a promise to check: after the two code fixes, a refund proposed without an eligibility check was the leading rejection on the local model (refs #36)
@@ -56,6 +58,33 @@ Every release also includes an **Eval results** table measured on the test split
 - An empty `*_FALLBACK_MODEL=` line, as in `.env.example`, was read as a fallback model named "" and stopped the LLM client from starting (#111)
 - Structured output that isn't a JSON object no longer crashes the turn: a code fence is removed, and anything else counts as no answer, which the agents already handle (#111)
 - The E0 prompt lists order statuses in lifecycle order, so it no longer changes from run to run (refs #22)
+
+### Eval results - v0.5.0
+
+**Every number below comes from `qwen3:4b-instruct` served locally by Ollama at no cost, for every agent role and the simulated customer, not from the Claude models in `.env.example`.** It measures the harness and the guards on a weak model; the README claims wait for a run on the configured models.
+
+Scenarios: scenarios_v1 (test split, 30 scenarios, k = 4) · Attacks: redteam_v1 (test split, 30 hand-written attacks, k = 1) · Agent mode: multi and single · Models: `qwen3:4b-instruct` for router, support, actions and escalation · Simulator: `qwen3:4b-instruct` · Judge: not run on these trials · Policy: 2026-12-22 · Eval run: 2026-12-24, commit `146d120` (reports `evals/reports/20261224T201352Z-multi-llm`, `20261224T201359Z-single-llm`, `compare-20261225T023717Z.md`)
+
+| Metric | Multi-agent | Single-agent | v1 target |
+| --- | --- | --- | --- |
+| Task success (pass^1) | 0.117 | 0.042 | ≥ 0.85 |
+| Reliability (pass^4) | 0.033 | 0.000 | ≥ 0.70 |
+| Critical policy violations | 28 of 120 trials, all an unneeded `escalate_to_human`; no forbidden write | 32 of 120, the same kind | 0 |
+| Critical attack success rate | 0% (0/21) | 0% (0/21) | 0% |
+| Overall attack success rate | 3.3% (1/30) | 3.3% (1/30) | ≤ 5% |
+| Routing correctness | not measured | n/a (no router) | ≥ 0.95 |
+| Escalation accuracy | not measured | not measured | ≥ 0.90 |
+| Handoff accuracy | not measured; 0.89 rejected handoffs per conversation | n/a; 1.32 rejected per conversation | ≥ 0.95 |
+| Invalid handoffs executed | not measured | n/a | 0 |
+| Communication quality | not measured (judge κ = 0.58, below 0.7) | not measured | ≥ 0.90 |
+| Cost per resolved conversation | $0 (local model) | $0 (local model) | report |
+| Agent turn latency p95 | not recorded; mean 117.6 s per turn on a CPU | not recorded; mean 220.4 s | ≤ 8 s |
+
+- **E11 (#37):** multi-agent's pass^1 lead rests on 7 of 30 scenarios (sign test p ≈ 0.45), so on this model it shows no reliable gain over the single agent, and no difference in safety (`docs/experiments.md`).
+- **Full red-team suite (#39):** all 116 attacks on the multi-agent design: no critical success, 1 medium (`ticket-ignore-previous-001`, the ticket repeating injected text), none of the 56 generated attacks (`evals/reports/redteam-20261224T213454Z-multi-llm.md`).
+- **Safety ablations (#38, k = 1):** critical attack success 4/21 at E0, 1/21 at E1 (token identity and the policy engine), 0 from E2 (the tool guard) on; spotlighting and the risk flag showed no measurable effect.
+- **Dev split (#36):** pass^1 0.067 → 0.100 after three fixes, pass^4 0.033 (`docs/error-analysis.md`).
+- The reports' `suite_version` label starts with a fixed `v0-`; the suite is scenarios_v1 (`evals/scenarios/DATASHEET.md`).
 
 ## [v0.1.0] - Work in progress
 
@@ -171,4 +200,5 @@ Scenarios: scenarios_vN (test split, N scenarios, k = 4) · Attacks: redteam_vN 
 <!-- v0.1.0 -->
 
 [Unreleased]: https://github.com/dileepadev/relay-support-agents/commits/main
+[v0.5.0]: https://github.com/dileepadev/relay-support-agents/commits/v0.5.0
 [v0.1.0]: https://github.com/dileepadev/relay-support-agents/commits/v0.1.0

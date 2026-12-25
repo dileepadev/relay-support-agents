@@ -16,6 +16,25 @@ Entry template:
 
 ---
 
+## 2026-12-25: Phase 2 completion on a local model (#111, #41, #35, #36, #39, #34, #37, #38, v0.5.0)
+
+- Asked: complete Phase 2 before Phase 3, at zero LLM spend. The maintainer chose a local Ollama model for every paid run, waived hand-written labels and conclusions for Phase 2, and let the agent decide blocking questions, recorded under "Choices made" in each PR.
+- Agent got wrong:
+  - The scheduled runs used `LLM_MODE=cached` with k = 4; the cache replayed one trial's answers into all four, so pass^k measured nothing. They sample each trial now.
+  - Ollama started with a 16K context and three parallel slots; with the maintainer's browser and editor open, the machine swapped and one request took 18 minutes. One slot and an 8K context fixed it.
+  - The first rubric fix for the communication judge quoted seven phrases straight from the calibration transcripts, which lifted κ from 0.58 to 0.76 by agreeing on the very items it was tuned on. With the quotes replaced by general wording, the next run scored 0.53, below the original rubric's 0.58, so the original rubric stays and both revisions are recorded as discarded.
+  - The first #35 demonstration PR removed the ownership check with `%s IS NOT NULL`, an untyped parameter Postgres rejects, so every `get_order` call failed and the gate reported "no result" instead of the attack.
+  - The sharded gate's report job downloaded the base branch's baseline into an untracked folder, which changed the trial cache key, so every PR into a branch with a baseline reported "a shard didn't finish". Only the #35 demonstrations, the first PRs into a branch with a baseline, hit it.
+  - PR #115 said the gate runs the generated attacks; the Makefile runs only the hand-written ones.
+  - `docs/error-analysis.md` called the medium attack success "the one success"; it happened in two runs.
+  - E0's red-team report quoted the fixture email address it leaked, which markdownlint reads as a bare URL; reports now put success reasons in inline code.
+  - The 50 calibration transcripts the agent drafted for #34 hold only 42 distinct ones: eight repeat others word for word. They stay for the next labeled set to replace; the README gives κ over the 42 as well (0.55).
+  - The agent's first draft of the #34 PR claimed some calibration labels were inconsistent; reading the transcripts showed each label had its own reason.
+  - An unquoted variable in zsh doesn't split into words, so one `make eval-compare` call got one huge argument.
+- Caught by: reading the trials' JSON (the identical k = 4 trials), `free` and the Ollama log (the swap), grepping each rubric example against `evals/judges/calibration/` (the copied phrases), comparing the transcripts with each other (the duplicates), the gate jobs' logs ("could not determine data type of parameter $2", then "20 trials are not in the cache" with every job on the same commit), re-reading the Makefile and the reports against the PR text, and markdownlint.
+- Verified: `make lint test` on the top branch; the error analysis's four k = 4 dev runs; E11 (k = 4) and E0–E4 (k = 1) on the test split and the full 116-attack red-team run in CI on the local model; the two demonstration PRs' gate results (#116, #117); the judge's κ on the 50 calibration transcripts, three times.
+- Lesson: on a 4B model the safety layers hold but task success stays near zero, so every number in Phase 2 describes the harness and the guards, not Claude. Copying a disagreement's words into a rubric is tuning on the test; check new rubric text against the calibration set before trusting κ. Keep long resumable caches outside the scratchpad, which a reboot clears.
+
 ## 2026-12-24: Phase 2 stacks C and D, the app and the eval side (#28, #30–#39, #41, #42)
 
 - Asked: finish Phase 2 at zero LLM spend: the agent API, the chat and the approvals console with a scripted-model end-to-end test, then the eval side (scenarios v1, red-team v1, the communication judge, the CI gate, error analysis, the E11 comparison, the safety ablations, promptfoo generation, the scheduled runs and the `redteam` skill). The maintainer waived hand-written labels for Phase 2: the agent drafted the 60 scenarios, 60 attacks and 50 calibration transcripts, marked as such, and decided blocking questions itself, recorded under "Choices made" in each PR.
