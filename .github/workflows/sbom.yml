@@ -1,0 +1,52 @@
+name: Release SBOM
+
+# Attaches CycloneDX SBOMs, made with Syft, to a published release (#49): one of the locked
+# dependencies and, for releases that have a Dockerfile, one of the app image. The scan
+# tooling comes from this workflow's branch; the files described come from the release tag.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    # checkov:skip=CKV_GHA_7: the input names an existing release; nothing is built to ship
+    inputs:
+      tag:
+        description: Existing release tag to attach SBOMs to, such as v0.5.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbom-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  sbom:
+    name: SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # upload the SBOMs to the release
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          path: release
+          persist-credentials: false
+      - name: Write the SBOMs
+        run: make sbom SRC_DIR=release SBOM_VERSION="$TAG" IMAGE="relay-support-agents:$TAG"
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" .cache/security/relay-support-agents-"$TAG"-*.cdx.json \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
