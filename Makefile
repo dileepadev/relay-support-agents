@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -143,3 +143,60 @@ retention: ## Delete transcripts after 30 days and audit rows after a year (owne
 
 pin-tools: ## Re-pin each agent's tool definitions after a deliberate tool change
 	uv run python -m relay_support_agents.agents.pinning --write
+
+# Security scans (#49): CI runs these same targets. Scanner versions are pinned; update an
+# image's tag and digest together. Output goes to SCAN_DIR (git-ignored).
+IMAGE ?= relay-support-agents:local
+SRC_DIR ?= .
+SCAN_DIR := .cache/security
+SBOM_VERSION ?= $(shell git describe --tags --always)
+PIP_AUDIT := uvx pip-audit@2.10.1
+CHECKOV := uvx checkov@3.4.17
+GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+SYFT_IMAGE := anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03
+AS_ME := --user "$$(id -u):$$(id -g)"
+SYFT := docker run --rm $(AS_ME) --tmpfs /tmp:rw,mode=1777 -e HOME=/tmp \
+	-e SYFT_CHECK_FOR_APP_UPDATE=false -e SYFT_FILE_METADATA_SELECTION=none
+
+image: ## Build the app image (agent API and MCP server) from SRC_DIR as IMAGE
+	docker build -t $(IMAGE) $(SRC_DIR)
+
+audit-deps: ## Check the locked Python and web dependencies for known vulnerabilities
+	@mkdir -p $(SCAN_DIR)
+	uv export --frozen --no-emit-project --all-groups --quiet -o $(SCAN_DIR)/requirements.txt
+	$(PIP_AUDIT) --require-hashes --disable-pip -r $(SCAN_DIR)/requirements.txt
+	cd web && npm audit --audit-level=high
+
+scan-secrets: ## Scan the whole git history for secrets (gitleaks; exceptions in .gitleaksignore)
+	docker run --rm $(AS_ME) -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git --no-banner --redact /repo
+
+scan-image: image ## Scan IMAGE for fixable high and critical vulnerabilities and secrets (Trivy)
+	@mkdir -p $(SCAN_DIR)
+	docker save $(IMAGE) -o $(SCAN_DIR)/image.tar
+	docker run --rm $(AS_ME) -v "$(CURDIR)/$(SCAN_DIR):/scan" \
+		-v "$(CURDIR)/trivy-secret.yaml:/trivy-secret.yaml:ro" $(TRIVY_IMAGE) image \
+		--input /scan/image.tar --cache-dir /scan/trivy-cache --secret-config /trivy-secret.yaml \
+		--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+
+scan-iac: ## Check the Dockerfile, workflows and Terraform for misconfigurations (Checkov)
+	$(CHECKOV) --directory . --framework dockerfile github_actions terraform --compact --quiet \
+		--skip-path node_modules --skip-path .venv --skip-path .cache
+
+sbom: ## Write CycloneDX SBOMs of SRC_DIR's locked dependencies and its image (Syft)
+	@mkdir -p $(SCAN_DIR)
+	$(SYFT) -v "$(abspath $(SRC_DIR)):/src:ro" $(SYFT_IMAGE) scan dir:/src --quiet \
+		--exclude ./.venv --exclude ./.cache --exclude './**/node_modules' \
+		--source-name relay-support-agents --source-version $(SBOM_VERSION) -o cyclonedx-json \
+		> $(SCAN_DIR)/relay-support-agents-$(SBOM_VERSION)-source.cdx.json
+	@if [ -f "$(SRC_DIR)/Dockerfile" ]; then $(MAKE) --no-print-directory sbom-image; \
+		else echo "No Dockerfile in $(SRC_DIR) (an older release): source SBOM only"; fi
+
+sbom-image: image
+	docker save $(IMAGE) -o $(SCAN_DIR)/image.tar
+	$(SYFT) -v "$(CURDIR)/$(SCAN_DIR):/scan:ro" $(SYFT_IMAGE) scan \
+		docker-archive:/scan/image.tar --quiet --source-name relay-support-agents-image \
+		--source-version $(SBOM_VERSION) -o cyclonedx-json \
+		> $(SCAN_DIR)/relay-support-agents-$(SBOM_VERSION)-image.cdx.json
+
+security: audit-deps scan-secrets scan-image scan-iac ## Run every security scan CI runs (needs Docker)

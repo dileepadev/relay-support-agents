@@ -1,5 +1,6 @@
 """Redaction masks personal data and secrets, and leaves the app's references readable (#44)."""
 
+import base64
 import secrets
 
 import pytest
@@ -12,7 +13,14 @@ from relay_support_agents.observability.redaction import (
 )
 
 APPROVAL_TOKEN = secrets.token_urlsafe(32)  # the shape `domain/approvals.py` issues
-JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJDLTEwMSJ9.c2lnbmF0dXJlLXZhbHVl"
+
+
+def _b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+# A JWT-shaped string, built here so no token literal sits in the repository (gitleaks).
+JWT = ".".join(_b64(part) for part in ('{"alg":"HS256"}', '{"sub":"C-101"}', "signature-value"))
 
 
 @pytest.mark.parametrize(

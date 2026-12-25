@@ -27,3 +27,6 @@ evals/redteam/drafts/
 
 # Load test output (make load-test)
 tests/load/results/
+
+# Security scan output (make security, make sbom)
+.cache/

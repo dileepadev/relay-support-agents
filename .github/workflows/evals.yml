@@ -96,10 +96,10 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SIMULATOR_MODEL: ${{ vars.SIMULATOR_MODEL }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - name: Install Python 3.12 and dependencies
@@ -112,7 +112,7 @@ jobs:
         with:
           deterministic: "true"
       - name: Restore this shard's LLM response cache
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: evals/.llm-cache
           key: llm-cache-gate-${{ needs.mode.outputs.paid }}-${{ matrix.shard }}-${{ github.run_id }}
@@ -120,7 +120,7 @@ jobs:
       - name: Run this shard's smoke scenarios and critical attacks
         run: make eval-smoke-runs SHARD="${{ matrix.shard }}/$SHARDS"
       - name: Keep this shard's trials for the gate
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-trials-${{ matrix.shard }}
           path: evals/.cache
@@ -146,10 +146,10 @@ jobs:
       SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
       PAID: ${{ needs.mode.outputs.paid }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - name: Install Python 3.12 and dependencies
@@ -163,7 +163,7 @@ jobs:
           deterministic: "true"
           serve: "false"
       - name: Collect the shards' trials
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: gate-trials-*
           path: evals/.cache
@@ -218,7 +218,7 @@ jobs:
           fi
       - name: Keep the reports (a branch's latest run is the baseline for PRs into it)
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eval-smoke
           path: ${{ env.SMOKE_DIR }}

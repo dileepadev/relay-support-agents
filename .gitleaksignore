@@ -1,0 +1,5 @@
+# gitleaks findings reviewed and accepted. Each line is a finding's fingerprint.
+# A synthetic JWT ({"alg":"HS256"}, {"sub":"C-101"}, signature "signature-value") in a
+# redaction test, in history only: the test now builds it at runtime (#49).
+a6161a7533ae4448c90c8f4ab1ae8e9a0168fd3f:tests/unit/test_redaction.py:jwt:15
+a39435ac3a3030766382560403b0d96e22b11e8c:tests/unit/test_redaction.py:jwt:15
