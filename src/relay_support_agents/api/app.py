@@ -30,7 +30,7 @@ from relay_support_agents.api.events import Before, Event, action_id, card, done
 from relay_support_agents.api.notify import Resolved, listen, publish
 from relay_support_agents.api.ops import AuditFilter, audit_search
 from relay_support_agents.api.privacy import privacy_router
-from relay_support_agents.api.runtime import Runtime
+from relay_support_agents.api.runtime import Runtime, mcp_unreachable
 from relay_support_agents.api.sessions import (
     Kind,
     Principal,
@@ -48,6 +48,11 @@ from relay_support_agents.observability.tracing import Observation, span
 
 logger = logging.getLogger(__name__)
 ERROR_TEXT = "Something went wrong on our side, and nothing was changed. Please try again."
+UNREACHABLE_TEXT = (
+    "I can't reach our order system right now, so I can't check or change anything. "
+    "Please try again in a minute, or choose Talk to a human and a person on our team "
+    "will pick this up."
+)
 YES, NO = "yes", "no"
 
 
@@ -199,9 +204,14 @@ async def turn_stream(deps: ApiDeps, who: Who, run: Run) -> AsyncIterator[str]:
                     await send.send(event)
                 await send.send(done(reply))
             except Exception as error:
-                logger.exception("turn failed", extra={"event": "api.turn_failed",
-                                 "error": type(error).__name__})  # fmt: skip
-                await send.send(Event("error", {"text": ERROR_TEXT}))
+                if not mcp_unreachable(error):
+                    logger.exception("turn failed", extra={"event": "api.turn_failed",
+                                     "error": type(error).__name__})  # fmt: skip
+                    await send.send(Event("error", {"text": ERROR_TEXT}))
+                    return
+                logger.warning("MCP server unreachable", extra={"event": "api.mcp_unreachable"})
+                await send.send(Event("token", {"text": UNREACHABLE_TEXT}))
+                await send.send(Event("done", {"agents": [], "offer_human": True}))
 
     async with anyio.create_task_group() as group:
         group.start_soon(produce)

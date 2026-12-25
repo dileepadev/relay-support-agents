@@ -24,6 +24,7 @@ from relay_support_agents.agents.budget import Budgets
 from relay_support_agents.agents.checkpoint import open_checkpointer
 from relay_support_agents.agents.guards.input import InputLimits
 from relay_support_agents.agents.guards.tools import Limits
+from relay_support_agents.agents.mcp_client import McpEndpoint
 from relay_support_agents.agents.orchestrator import build_graph
 from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.agents.wiring import GraphConfig
@@ -63,8 +64,10 @@ async def client(
     database: TrialDatabase,
     scripts: Callable[[str], ScriptedChatModel],
     admin: AdminDeps | None = None,
+    reach: Callable[[McpEndpoint], McpEndpoint] = lambda endpoint: endpoint,
 ) -> AsyncIterator[httpx.AsyncClient]:
-    """The API on the trial schema; with `admin`, the turns read its switches and budget."""
+    """The API on the trial schema; with `admin`, the turns read its switches and budget.
+    `reach` wraps the way to the MCP server (the chaos tests cut it)."""
     assert DATABASE_URL
     options = f"-csearch_path={database.schema} -crole={API_ROLE}"
     lifetimes = load_policy().approvals
@@ -73,7 +76,7 @@ async def client(
         endpoint, tokens = await stack.enter_async_context(open_mcp_server(database))
         saver = await stack.enter_async_context(open_checkpointer(DATABASE_URL, options=options))
         runtime = Runtime(
-            build_graph(saver), CONFIG, endpoint, tokens, database.connector(API_ROLE),
+            build_graph(saver), CONFIG, reach(endpoint), tokens, database.connector(API_ROLE),
             ModelSource(None, scripts),
             admin.switches if admin else None,
             admin.daily_budget_usd if admin else None,
