@@ -181,12 +181,13 @@ jobs:
             --status completed --limit 20 --json databaseId,event \
             --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].databaseId')
           if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
-            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name eval-smoke --dir baseline
+            # outside the checkout: an untracked folder would change the trial cache key
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name eval-smoke --dir "$RUNNER_TEMP/baseline"
           fi
       - name: Report every shard's trials and apply the gate
         id: gate
         run: |
-          baseline=$(find baseline -maxdepth 1 -name '*.json' ! -name 'redteam-*' 2>/dev/null | head -n 1)
+          baseline=$(find "$RUNNER_TEMP/baseline" -maxdepth 1 -name '*.json' ! -name 'redteam-*' 2>/dev/null | head -n 1)
           set +e
           make eval-smoke CACHE_ONLY=1 SMOKE_DIR="$SMOKE_DIR" BASELINE="$baseline"
           echo "status=$?" >> "$GITHUB_OUTPUT"
