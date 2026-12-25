@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { STAFF, staffHash } from "./e2e/staff";
+import { LEAD, STAFF, staffHash } from "./e2e/staff";
 
 /**
  * End-to-end tests against the real stack: the MCP server, the agent API and this app, on a
@@ -93,8 +93,11 @@ export default defineConfig({
         API_URL,
         API_SESSION_KEY: sessionKey,
         API_SESSION_MINUTES: "60",
-        STAFF_ACCOUNTS: JSON.stringify({ [STAFF.username]: staffHash() }),
-        STAFF_LEADS: "[]",
+        STAFF_ACCOUNTS: JSON.stringify({
+          [STAFF.username]: staffHash(STAFF),
+          [LEAD.username]: staffHash(LEAD),
+        }),
+        STAFF_LEADS: JSON.stringify([LEAD.username]),
         DEMO_PERSONAS: '["C-101", "C-104"]',
         WEB_ORIGINS: JSON.stringify([WEB_URL]),
         CODE_DELIVERY: "demo",

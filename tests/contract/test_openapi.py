@@ -6,15 +6,19 @@ run `UPDATE_SNAPSHOTS=1 uv run pytest tests/contract` and commit the snapshot.
 
 import json
 import os
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
 from pydantic import SecretStr
 
+from relay_support_agents.agents.wiring import Connect
+from relay_support_agents.api.admin import AdminDeps
 from relay_support_agents.api.app import ApiDeps, build_api
 from relay_support_agents.api.runtime import Runtime
 from relay_support_agents.api.sessions import SessionTokens
 from relay_support_agents.api.settings import ApiSettings
+from relay_support_agents.api.switches import SwitchCache
 from relay_support_agents.domain.policy import ApprovalLifetimes
 
 SNAPSHOT = Path(__file__).parent / "snapshots" / "openapi.json"
@@ -29,6 +33,11 @@ def contract() -> dict[str, Any]:
         lifetimes=cast(ApprovalLifetimes, None),
         lead_minutes=30,
         listen_url="",
+        admin=AdminDeps(  # the ops routes are part of the contract too
+            connect=cast(Connect, None),
+            switches=cast(SwitchCache, None),
+            daily_budget_usd=Decimal(10),
+        ),
     )
     return build_api(deps).openapi()
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { ConsoleApp } from "@/components/console/console-app";
 
-export const metadata: Metadata = { title: "Approvals console | Relay Support Agents (demo)" };
+export const metadata: Metadata = { title: "Staff console | Relay Support Agents (demo)" };
 
 export default function ConsolePage() {
   return (

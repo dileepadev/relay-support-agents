@@ -60,11 +60,16 @@ class Conversation:
         self.config: RunnableConfig = {"configurable": {"thread_id": deps.conversation_id}}
 
     async def respond(self, text: str) -> TurnReply:
-        """One customer message; past the time budget, a ticket and a fixed message."""
+        """One customer message; past the time budget, a ticket and a fixed message. With the
+        agents switched off (kill switch or daily cap), a ticket and no model at all."""
+        if self.deps.agents_off is not None:
+            return await self.ticket_in_code(self.deps.agents_off)
         return await self.run({"message": text, "resume": None}, self.deps)
 
     async def resume(self, event: Resume, approval_token: str | None = None) -> TurnReply:
         """A wake-up event; the reply goes to the same conversation."""
+        if self.deps.agents_off is not None:
+            return await self.ticket_in_code(self.deps.agents_off)
         deps = replace(self.deps, approval_token=approval_token)
         return await self.run({"message": "", "resume": event.as_state()}, deps)
 
@@ -78,7 +83,7 @@ class Conversation:
                     )
             except TimeoutError:
                 return await self.timed_out()
-            usage = self.log_usage()
+            usage = await self.charge()
             end_turn(current, state, deps.budgets, usage)
         single = deps.agent_mode == AgentMode.SINGLE  # one agent: no agent path to grade
         return TurnReply(
@@ -91,6 +96,14 @@ class Conversation:
             if state.get("result")
             else None,
         )
+
+    async def charge(self) -> TurnUsage:
+        """Log the turn's usage and add its cost to the conversation's and the day's spend."""
+        usage = self.log_usage()
+        cost = sum((used.cost_usd for used in usage.values()), Decimal(0))
+        if cost > 0:
+            await anyio.to_thread.run_sync(self.deps.record_spend, self.deps.conversation_id, cost)
+        return usage
 
     def log_usage(self) -> TurnUsage:
         """The turn's tokens, cost and cache-hit rate per role, logged for CloudWatch."""
@@ -135,4 +148,4 @@ class Conversation:
         await self.graph.aupdate_state(
             self.config, {"case": dump(case), "reply": text}, as_node="finish"
         )
-        return TurnReply(text, (), False, Decimal(0), self.log_usage())
+        return TurnReply(text, (), False, Decimal(0), await self.charge())

@@ -25,8 +25,10 @@ from relay_support_agents.agents.state import CaseState, Speaker
 from relay_support_agents.agents.wiring import Who
 from relay_support_agents.api import store
 from relay_support_agents.api.activity import describe
+from relay_support_agents.api.admin import AdminDeps, admin_router
 from relay_support_agents.api.events import Before, Event, action_id, card, done, turn_events
 from relay_support_agents.api.notify import Resolved, listen, publish
+from relay_support_agents.api.ops import AuditFilter, audit_search
 from relay_support_agents.api.runtime import Runtime
 from relay_support_agents.api.sessions import (
     Kind,
@@ -60,6 +62,7 @@ class ApiDeps:
     listen_url: str
     listen_options: str = ""
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    admin: AdminDeps | None = None  # the ops console's switches, metrics and demo reset
 
 
 # --- request bodies (strict: unknown fields are refused) -------------------------------------
@@ -465,9 +468,15 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
 
     @app.get("/v1/audit")
     async def audit(
-        caller: Caller, conversation_id: Annotated[str, Query(pattern=r"^CV-[0-9]+$")]
+        caller: Caller,
+        conversation_id: Annotated[str | None, Query(pattern=r"^CV-[0-9]+$")] = None,
+        customer_id: Annotated[str | None, Query(pattern=r"^C-[0-9]{3,}$")] = None,
+        tool: Annotated[str | None, Query(pattern=r"^[a-z_]{1,64}$")] = None,
     ) -> list[dict[str, Any]]:
+        """The newest entries (500 at most), by conversation, customer or tool name."""
         staff_only(caller)
-        return await db(store.audit_entries, conversation_id)
+        return await db(audit_search, AuditFilter(conversation_id, customer_id, tool))
 
+    if deps.admin is not None:
+        app.include_router(admin_router(deps.admin, principal))
     return app

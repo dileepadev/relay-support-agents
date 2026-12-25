@@ -16,6 +16,7 @@ import pytest
 from psycopg import sql
 from sqlalchemy import create_engine, pool
 
+from evals.sandbox import TrialDatabase, seed, trial_database
 from relay_support_agents.db.connection import sqlalchemy_url
 from relay_support_agents.db.migrate import upgrade_to_head
 from relay_support_agents.db.seed.fixtures import load_fixture_set, resolve_tables
@@ -88,3 +89,12 @@ def mcp_connect(schema: str) -> Callable[[], AbstractContextManager[psycopg.Conn
             yield c
 
     return connect
+
+
+@pytest.fixture
+def database() -> Iterator[TrialDatabase]:
+    """A seeded trial schema, as the eval harness builds one (the API tests)."""
+    assert DATABASE_URL
+    with trial_database(DATABASE_URL) as db:
+        seed(db, datetime.now(UTC))
+        yield db

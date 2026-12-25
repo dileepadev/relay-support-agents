@@ -5,10 +5,9 @@ Only the model is scripted (the demo scripts in `config/scripted/`), so nothing 
 
 import json
 import logging
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -20,7 +19,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from pydantic import SecretStr
 
 from evals.gateway import open_mcp_server
-from evals.sandbox import API_ROLE, TrialDatabase, seed, trial_database
+from evals.sandbox import API_ROLE, TrialDatabase
 from relay_support_agents.agents.budget import Budgets
 from relay_support_agents.agents.checkpoint import open_checkpointer
 from relay_support_agents.agents.guards.input import InputLimits
@@ -28,6 +27,7 @@ from relay_support_agents.agents.guards.tools import Limits
 from relay_support_agents.agents.orchestrator import build_graph
 from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.agents.wiring import GraphConfig
+from relay_support_agents.api.admin import AdminDeps
 from relay_support_agents.api.app import ApiDeps, build_api
 from relay_support_agents.api.runtime import ModelSource, Runtime
 from relay_support_agents.api.sessions import SessionTokens, hash_password
@@ -46,28 +46,25 @@ CONFIG = GraphConfig(
     HistoryWindow(compact_turns=8, compact_tokens=20000),
 )
 PASSWORD = "correct horse battery staple"  # synthetic test credential
-
-
-@pytest.fixture
-def database() -> Iterator[TrialDatabase]:
-    assert DATABASE_URL
-    with trial_database(DATABASE_URL) as db:
-        seed(db, datetime.now(UTC))
-        yield db
+LEAD = "lee"  # a lead may use the kill switches; "sam" may not
 
 
 def api_settings() -> ApiSettings:
     return ApiSettings(
         api_session_key=SecretStr("k" * 40),
-        staff_accounts={"sam": hash_password(PASSWORD)},
+        staff_accounts={"sam": hash_password(PASSWORD), LEAD: hash_password(PASSWORD)},
+        staff_leads=(LEAD,),
         demo_personas=("C-101", "C-104"),
     )
 
 
 @asynccontextmanager
 async def client(
-    database: TrialDatabase, scripts: Callable[[str], ScriptedChatModel]
+    database: TrialDatabase,
+    scripts: Callable[[str], ScriptedChatModel],
+    admin: AdminDeps | None = None,
 ) -> AsyncIterator[httpx.AsyncClient]:
+    """The API on the trial schema; with `admin`, the turns read its switches and budget."""
     assert DATABASE_URL
     options = f"-csearch_path={database.schema} -crole={API_ROLE}"
     lifetimes = load_policy().approvals
@@ -78,6 +75,8 @@ async def client(
         runtime = Runtime(
             build_graph(saver), CONFIG, endpoint, tokens, database.connector(API_ROLE),
             ModelSource(None, scripts),
+            admin.switches if admin else None,
+            admin.daily_budget_usd if admin else None,
         )  # fmt: skip
         api = api_settings()
         deps = ApiDeps(
@@ -88,6 +87,7 @@ async def client(
             lead_minutes=30,
             listen_url=DATABASE_URL,
             listen_options=f"-csearch_path={database.schema}",
+            admin=admin,
         )
         transport = httpx.ASGITransport(app=build_api(deps))
         yield await stack.enter_async_context(
@@ -140,8 +140,9 @@ async def start(http: httpx.AsyncClient, persona: str) -> Chat:
     return Chat(http, body["conversation_id"], body["session_token"])
 
 
-async def staff(http: httpx.AsyncClient) -> dict[str, str]:
-    response = await http.post("/v1/staff/session", json={"username": "sam", "password": PASSWORD})
+async def staff(http: httpx.AsyncClient, username: str = "sam") -> dict[str, str]:
+    body = {"username": username, "password": PASSWORD}
+    response = await http.post("/v1/staff/session", json=body)
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['session_token']}"}
 

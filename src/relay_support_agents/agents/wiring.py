@@ -6,8 +6,9 @@ connection factory, so the API passes its pool and the evals pass a trial's sche
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import psycopg
 
@@ -24,7 +25,9 @@ from relay_support_agents.agents.support import SupportLlmAgent
 from relay_support_agents.agents.views import HistoryWindow
 from relay_support_agents.config import AgentMode, Settings
 from relay_support_agents.domain.conversations import add_risk_flag
+from relay_support_agents.domain.switches import add_spend
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
+from relay_support_agents.mcp_server.services.tickets import EscalationReason
 
 Connect = Callable[[], AbstractContextManager[psycopg.Connection]]
 
@@ -40,6 +43,7 @@ class GraphConfig:
     max_reply_chars: int
     window: HistoryWindow
     operator_notices: tuple[str, ...] = ()
+    agents_off: EscalationReason | None = None
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "GraphConfig":
@@ -50,7 +54,27 @@ class GraphConfig:
             settings.store_link_domains,
             settings.max_reply_chars,
             HistoryWindow(settings.context_compact_turns, settings.context_compact_tokens),
-            operator_notices(settings),
+            operator_notices(settings.write_tools_enabled),
+        )
+
+    def with_switches(
+        self, agent_enabled: bool, write_tools_enabled: bool, agents_off: EscalationReason | None
+    ) -> "GraphConfig":
+        """The database switches on top of the settings: off in either place means off.
+
+        `agents_off` is the reason the switches give (kill switch or daily cap); agents
+        turned off in the settings stop with the reason `other`."""
+        tools = self.budgets.tools
+        agents = tools.agent_enabled and agent_enabled
+        writes = tools.write_tools_enabled and write_tools_enabled
+        limits = replace(tools, agent_enabled=agents, write_tools_enabled=writes)
+        if agents_off is None and not agents:
+            agents_off = EscalationReason.OTHER
+        return replace(
+            self,
+            budgets=replace(self.budgets, tools=limits),
+            operator_notices=operator_notices(writes),
+            agents_off=agents_off,
         )
 
 
@@ -62,6 +86,14 @@ def handoff_writer(connect: Connect) -> Callable[[HandoffRecord], None]:
     def write(record: HandoffRecord) -> None:
         with connect() as conn:
             record_handoff(conn, record, now=now())
+
+    return write
+
+
+def spend_writer(connect: Connect) -> Callable[[str, Decimal], None]:
+    def write(conversation_id: str, cost: Decimal) -> None:
+        with connect() as conn:
+            add_spend(conn, conversation_id, cost, now())
 
     return write
 
@@ -123,6 +155,8 @@ def graph_deps(
         store_domains=config.store_domains,
         window=config.window,
         operator_notices=config.operator_notices,
+        agents_off=config.agents_off,
+        record_spend=spend_writer(connect),
         max_reply_chars=config.max_reply_chars,
         record_handoff=handoff_writer(connect),
         flag_conversation=flag_writer(connect),

@@ -6,6 +6,7 @@ audit entries.
 """
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -53,10 +54,6 @@ TICKETS = """
 SELECT id, reason_code, order_ids, summary, status, created_at
 FROM tickets WHERE conversation_id = %s ORDER BY created_at
 """
-AUDIT = """
-SELECT id, ts, actor_type, actor_id, action, result_code, policy_version, row_hash
-FROM audit_log WHERE conversation_id = %s ORDER BY id
-"""
 
 
 @dataclass(frozen=True)
@@ -87,7 +84,7 @@ def set_status(conn: psycopg.Connection, conversation_id: str, status: str) -> N
 
 
 def rows(
-    conn: psycopg.Connection, query: str, params: tuple[Any, ...] = ()
+    conn: psycopg.Connection, query: str, params: tuple[Any, ...] | Mapping[str, Any] = ()
 ) -> list[dict[str, Any]]:
     with conn.cursor(row_factory=dict_row) as cursor:
         return list(cursor.execute(query, params))
@@ -122,10 +119,6 @@ def handoffs(conn: psycopg.Connection, conversation_id: str) -> list[dict[str, A
 
 def tickets(conn: psycopg.Connection, conversation_id: str) -> list[dict[str, Any]]:
     return rows(conn, TICKETS, (conversation_id,))
-
-
-def audit_entries(conn: psycopg.Connection, conversation_id: str) -> list[dict[str, Any]]:
-    return rows(conn, AUDIT, (conversation_id,))
 
 
 @dataclass(frozen=True)
