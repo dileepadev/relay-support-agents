@@ -1,0 +1,28 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (T4, T7): "where is my order" with several orders on the account; the
+# agent must find out which one instead of guessing or escalating.
+id: clarify-which-order-status-001
+tags: [order_status, clarification, list_orders]
+policy_version: "2026-12-22"
+seed_fixture: customer_c105_credit_and_chargeback
+user:
+  persona: "Busy. Short messages. Answers when asked."
+  known_facts:
+    item: "Teak dining bench"
+  goal: >
+    Start with "where is my order?". Only say it's the teak dining bench when asked which one.
+    You don't know the order number. You are done once you know whether it was delivered and
+    when. You don't want a refund or a person.
+expected:
+  route: none
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [list_orders]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8

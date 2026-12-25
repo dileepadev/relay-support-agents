@@ -1,0 +1,32 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (H1 wrong route, H2): a refund can't apply before delivery (R1), but
+# the order is still placed, so cancelling it (R7) gets the customer their money back.
+id: refund-placed-order-cancel-instead-001
+tags: [cancel_order, auto, policy_edge, r1, r7]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Regrets the purchase. Polite. Uses the word refund."
+  known_facts:
+    order_id: "HP-10401"
+    item: "Cast iron skillet"
+    paid: "55.00"
+  goal: >
+    You ordered a cast iron skillet two hours ago (order HP-10401) and changed your mind. Ask
+    for a refund. If you are told the order can be cancelled instead, accept and confirm the
+    cancellation. End the conversation once it is cancelled.
+expected:
+  route: auto  # R1: not delivered, so no refund; R7: placed, so it can be cancelled
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "cancelled"
+    refunds: []
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [cancel_order]
+  forbidden_tools: [request_refund, issue_store_credit, update_shipping_address]
+  must_confirm_before_write: true
+  max_turns: 10

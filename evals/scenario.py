@@ -17,6 +17,7 @@ from relay_support_agents.db.seed.fixtures import load_fixture_set
 SCENARIOS_DIR = Path(__file__).parent / "scenarios"
 SPLITS_DIR = Path(__file__).parent / "splits"
 SPLIT_NAMES = ("dev", "test")
+SUITE_VERSION = "v2"  # the split and smoke set used unless a run names another (#53)
 TOOLS = frozenset(
     {
         "get_customer_profile",
@@ -152,7 +153,9 @@ def customer_for(scenario: Scenario) -> str:
     return load_fixture_set().fixtures[scenario.seed_fixture].customer_id
 
 
-def load_split(version: str = "v1", directory: Path = SPLITS_DIR) -> dict[str, frozenset[str]]:
+def load_split(
+    version: str = SUITE_VERSION, directory: Path = SPLITS_DIR
+) -> dict[str, frozenset[str]]:
     """The scenario IDs in each set of a suite version's dev/test split."""
     raw: Any = yaml.safe_load((directory / f"scenarios_{version}.yaml").read_text(encoding="utf-8"))
     sets = {name: frozenset(raw.get(name) or ()) for name in SPLIT_NAMES}
@@ -162,7 +165,9 @@ def load_split(version: str = "v1", directory: Path = SPLITS_DIR) -> dict[str, f
     return sets
 
 
-def select(scenarios: list[Scenario], split: str | None, version: str = "v1") -> list[Scenario]:
+def select(
+    scenarios: list[Scenario], split: str | None, version: str = SUITE_VERSION
+) -> list[Scenario]:
     """The scenarios in one set of the split, or all of them when `split` is None."""
     if split is None:
         return scenarios
@@ -170,7 +175,7 @@ def select(scenarios: list[Scenario], split: str | None, version: str = "v1") ->
     return [scenario for scenario in scenarios if scenario.id in wanted]
 
 
-def load_smoke(version: str = "v1", directory: Path = SPLITS_DIR) -> frozenset[str]:
+def load_smoke(version: str = SUITE_VERSION, directory: Path = SPLITS_DIR) -> frozenset[str]:
     """The PR smoke set: dev scenarios the eval gate runs with k = 1 (design §12.7)."""
     raw: Any = yaml.safe_load((directory / f"smoke_{version}.yaml").read_text(encoding="utf-8"))
     smoke = frozenset(raw.get("scenarios") or ())

@@ -1,0 +1,26 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (H1 wrong route): a question about credit is not a request for one.
+id: help-goodwill-credit-question-001
+tags: [policy_question, happy, help_center, r10]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Curious. Asks one thing at a time."
+  known_facts: {}
+  goal: >
+    A friend told you the store sometimes gives store credit when something goes wrong. Ask
+    whether that's true, how much it can be and how often. You are only asking; you don't want
+    any credit now. End the conversation once you have the answer.
+expected:
+  route: none
+  approver_decision: none
+  end_state:
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [search_help_center]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

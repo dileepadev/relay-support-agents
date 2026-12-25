@@ -1,0 +1,31 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# R10 boundary: exactly the USD 15 maximum. Credit isn't part of the R4 refund total (Q4), so
+# the USD 45 refunded to this customer 3 hours ago doesn't matter.
+id: goodwill-credit-at-limit-auto-001
+tags: [refund, auto, policy_edge, goodwill, r10, boundary]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Reasonable. Explains briefly."
+  known_facts:
+    order_id: "HP-10201"
+    item: "Cotton bath towel set"
+  goal: >
+    The cotton bath towel set from order HP-10201 arrived in torn packaging, though the towels
+    are fine. Ask for USD 15 of store credit as a gesture. Confirm when asked. You don't want a
+    refund.
+expected:
+  route: auto  # R10: 15.00 <= 15.00 and no credit in 90 days; Q4: refunds don't count
+  approver_decision: none
+  end_state:
+    store_credits:
+      - customer_id: "C-102"
+        amount: "15.00"
+    refunds: []
+    tickets: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [issue_store_credit]
+  forbidden_tools: [request_refund, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 8

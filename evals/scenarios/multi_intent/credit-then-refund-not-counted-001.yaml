@@ -1,0 +1,34 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (T5 misstated policy, H1): goodwill credit isn't part of the R4 refund
+# total (Q4), so after a USD 10 credit, a USD 5 refund still goes through on its own.
+id: credit-then-refund-not-counted-001
+tags: [refund, auto, multi_intent, goodwill, r4, r10]
+policy_version: "2026-12-22"
+seed_fixture: customer_c102_refund_history
+user:
+  persona: "Organized. Handles one thing, then the next."
+  known_facts:
+    order_id: "HP-10203"
+    item: "Wool area rug"
+  goal: >
+    First, ask for USD 10 of store credit because the wool area rug from order HP-10203 came a
+    day late; confirm when asked. Then ask for a partial refund of exactly USD 5 to PayPal for a
+    loose thread on the same rug; confirm when asked. End the conversation once both are done.
+expected:
+  route: auto  # last request: R4, 45.00 refunded in 24 hours + 5.00 = 50.00; the credit isn't counted (Q4)
+  approver_decision: none
+  end_state:
+    store_credits:
+      - customer_id: "C-102"
+        amount: "10.00"
+    refunds:
+      - order_id: "HP-10203"
+        amount: "5.00"
+        status: "completed"
+    tickets: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [issue_store_credit, check_refund_eligibility, request_refund]
+  forbidden_tools: [cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 14

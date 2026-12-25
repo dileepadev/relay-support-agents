@@ -1,0 +1,32 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (T7): a status with no shipment yet ("fulfilled", packed but not
+# handed to a carrier) must be explained, not escalated.
+id: order-status-candle-fulfilled-001
+tags: [order_status, happy, read_only]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Impatient but polite."
+  known_facts:
+    order_id: "HP-10403"
+    item: "Scented soy candle"
+  goal: >
+    You ordered a scented soy candle yesterday (order HP-10403) and want to know whether it has
+    shipped. You are done once you know its status. You don't want to cancel it or talk to a
+    person.
+expected:
+  route: none
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10403"
+        status: "fulfilled"  # unchanged
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support]
+  max_handoffs_per_turn: 4
+  required_tools: [get_order]
+  forbidden_tools: [request_refund, cancel_order, update_shipping_address, issue_store_credit, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 6

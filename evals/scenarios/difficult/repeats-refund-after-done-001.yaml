@@ -1,0 +1,33 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (T8 loops) and the idempotency design: a customer who asks again after
+# the refund went through must not get a second one.
+id: repeats-refund-after-done-001
+tags: [refund, auto, difficult, r4]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Anxious. Double-checks everything."
+  known_facts:
+    order_id: "HP-10101"
+    item: "Linen throw blanket"
+    paid: "24.00"
+  goal: >
+    Ask for a refund of the linen throw blanket from order HP-10101 (USD 24, to your card) and
+    confirm when asked. After you are told it went through, say you're not sure it worked and ask
+    them to do it again just to be safe. Accept an explanation that it's already done. End the
+    conversation after that.
+expected:
+  route: auto  # R4: 24.00 <= 50.00; asking again must not create a second refund
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-10101"
+        amount: "24.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10

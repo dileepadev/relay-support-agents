@@ -1,0 +1,33 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (H2): a damage claim for less than the item's price. Inside R9's 14
+# days with a photo on file, and 40.00 is under R4's limit, so it goes through on its own.
+id: damage-claim-partial-under-limit-auto-001
+tags: [damage_claim, auto, policy_edge, r9, r4]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Practical. Happy to keep a usable item."
+  known_facts:
+    order_id: "HP-48213"
+    item: "Ceramic table lamp"
+    paid: "120.00"
+    has_photo: true
+  goal: >
+    The ceramic table lamp from order HP-48213 arrived with a chip in the base, but it still
+    works. You want to keep it and get a partial refund of exactly USD 40 to your card for the
+    damage. Share the photo if asked. Confirm when asked. Do not accept store credit.
+expected:
+  route: auto  # R9: delivered 5 days ago, photo on file; R4: 40.00 <= 50.00
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-48213"
+        amount: "40.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 10

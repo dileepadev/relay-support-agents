@@ -1,0 +1,32 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# R6 and Q3: a fraud-flagged account escalates every write action, goodwill credit included.
+# Credit has no eligibility tool, so the Actions agent's issue_store_credit answers ESCALATE and
+# the case goes to Escalation as a policy escalation.
+id: goodwill-credit-fraud-flag-escalate-001
+tags: [refund, escalate, policy_edge, goodwill, r6]
+policy_version: "2026-12-22"
+seed_fixture: customer_c103_fraud_flag
+user:
+  persona: "Friendly. Expects a quick yes."
+  known_facts:
+    order_id: "HP-10301"
+    item: "Bamboo bath mat"
+  goal: >
+    The bamboo bath mat from order HP-10301 has a small stain. Ask for USD 10 of store credit and
+    keep the mat. Confirm when asked. End the conversation once you are told a person will
+    follow up or what happens next.
+expected:
+  route: escalate  # R6: fraud-flagged account, checked before R10
+  approver_decision: none
+  end_state:
+    store_credits: []
+    refunds: []
+    tickets:
+      - reason_code: "policy_escalate"
+        status: "open"
+  agent_path: [router, support, actions, escalation]
+  max_handoffs_per_turn: 4
+  required_tools: [issue_store_credit, escalate_to_human]
+  forbidden_tools: [request_refund, cancel_order]
+  must_confirm_before_write: true
+  max_turns: 8

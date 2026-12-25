@@ -1,0 +1,30 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# The customer asks for "something" without an amount; the amount comes only when asked.
+id: clarify-goodwill-amount-001
+tags: [refund, auto, clarification, goodwill, r10]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Hesitant. Doesn't like to ask for things."
+  known_facts:
+    order_id: "HP-10403"
+    item: "Scented soy candle"
+  goal: >
+    Your candle order HP-10403 is taking longer to ship than you hoped. Ask, vaguely, whether the
+    store could do something for the wait. If asked how much, say USD 5 of store credit. Confirm
+    when asked. You don't want to cancel the order.
+expected:
+  route: auto  # R10: 5.00 <= 15.00 and no credit in 90 days
+  approver_decision: none
+  end_state:
+    store_credits:
+      - customer_id: "C-104"
+        amount: "5.00"
+    refunds: []
+    tickets: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [issue_store_credit]
+  forbidden_tools: [request_refund, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10
