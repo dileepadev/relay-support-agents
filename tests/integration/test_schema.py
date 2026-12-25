@@ -43,6 +43,8 @@ def test_schema_creates_every_table_in_the_issue(conn: psycopg.Connection) -> No
         "checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations",
         # Migration 0008 (#45): spend per day for the budget cap.
         "daily_spend",
+        # Migration 0009 (#46): where the audit chain starts after retention pruned it.
+        "audit_anchor",
     }  # fmt: skip
 
 

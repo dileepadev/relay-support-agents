@@ -109,6 +109,19 @@ def test_a_first_row_must_start_from_genesis() -> None:
     assert verify_chain(rows).first_broken_id == 2
 
 
+def test_a_pruned_chain_verifies_from_its_anchor() -> None:
+    rows = chain(5)
+    anchor = rows[1].row_hash  # rows 1 and 2 were pruned; the anchor is row 2's hash
+
+    assert verify_chain(rows[2:], anchor).ok
+
+
+def test_a_wrong_anchor_breaks_the_first_kept_row() -> None:
+    rows = chain(5)
+
+    assert verify_chain(rows[2:], rows[0].row_hash).first_broken_id == 3
+
+
 def test_the_hash_is_the_documented_formula() -> None:
     one = entry(1)
     payload = (

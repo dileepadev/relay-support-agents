@@ -30,6 +30,7 @@ ALL_TABLES = (
     "tool_results",
     "secure_input_requests",
     "daily_spend",
+    "audit_anchor",
 )
 # ID sequences for rows the app creates (migration 0004), restarted so IDs repeat per seed.
 ID_SEQUENCES = (

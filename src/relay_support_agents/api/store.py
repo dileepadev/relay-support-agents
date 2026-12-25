@@ -79,6 +79,23 @@ def owner(conn: psycopg.Connection, conversation_id: str) -> Owner | None:
     return Owner(row[0], row[1]) if row else None
 
 
+def deleted(conn: psycopg.Connection, conversation_id: str) -> bool:
+    """Whether the conversation's transcript, or its customer, was deleted (privacy, #46)."""
+    row = conn.execute(
+        "SELECT c.transcript_deleted_at IS NOT NULL OR u.deleted_at IS NOT NULL"
+        " FROM conversations c JOIN customers u ON u.id = c.customer_id WHERE c.id = %s",
+        (conversation_id,),
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def customer_deleted(conn: psycopg.Connection, customer_id: str) -> bool:
+    row = conn.execute(
+        "SELECT deleted_at IS NOT NULL FROM customers WHERE id = %s", (customer_id,)
+    ).fetchone()
+    return bool(row and row[0])
+
+
 def set_status(conn: psycopg.Connection, conversation_id: str, status: str) -> None:
     conn.execute("UPDATE conversations SET status = %s WHERE id = %s", (status, conversation_id))
 

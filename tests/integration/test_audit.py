@@ -14,8 +14,10 @@ from relay_support_agents.domain.audit import (
     AuditEntry,
     append,
     hash_args,
+    prune_before,
     read_chain,
     verify_chain,
+    verify_stored,
 )
 
 MCP = "relay_support_agents_mcp"
@@ -103,3 +105,37 @@ def test_make_verify_audit_exits_1_at_a_broken_link(
     assert verify_audit.main() == 0
     conn.execute(b"UPDATE audit_log SET actor_id = 'agent:actions' WHERE id = %s", (first.id,))
     assert verify_audit.main() == 1
+
+
+def test_pruning_keeps_the_rest_of_the_chain_verifiable(
+    app_conn: psycopg.Connection, conn: psycopg.Connection
+) -> None:
+    ids = [append(app_conn, entry(n)).id for n in range(6)]
+
+    pruned = prune_before(conn, T0 + timedelta(seconds=3), T0 + timedelta(days=400))
+
+    assert pruned == 3
+    assert [row.id for row in read_chain(conn)] == ids[3:]
+    assert verify_stored(conn).ok
+    append(app_conn, entry(9))  # appending carries on from the newest row
+    conn.execute(b"SET ROLE relay_support_agents_api")  # the ops console's check
+    assert verify_stored(conn).ok
+
+
+def test_pruning_never_deletes_the_newest_row(
+    app_conn: psycopg.Connection, conn: psycopg.Connection
+) -> None:
+    ids = [append(app_conn, entry(n)).id for n in range(3)]
+
+    assert prune_before(conn, T0 + timedelta(days=1), T0 + timedelta(days=400)) == 2
+    assert [row.id for row in read_chain(conn)] == ids[2:]
+    assert prune_before(conn, T0 + timedelta(days=1), T0 + timedelta(days=400)) == 0
+    assert verify_stored(conn).ok
+
+
+def test_the_app_roles_cant_prune(app_conn: psycopg.Connection) -> None:
+    append(app_conn, entry(1))
+    append(app_conn, entry(2))
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        prune_before(app_conn, T0 + timedelta(days=1), T0 + timedelta(days=400))
