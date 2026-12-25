@@ -79,14 +79,22 @@ def test_an_empty_history_draws_an_empty_chart() -> None:
     assert svg([]).count("<polyline") == 4  # two designs, two series each, no points
 
 
-def test_the_workflow_runs_twice_a_week_and_checks_spend_before_each_paid_step() -> None:
+def test_the_workflow_runs_twice_a_week_and_checks_spend_before_each_run() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     assert 'cron: "0 3 * * 1,4"' in text
-    assert text.count("\n          step uv run") == 4
+    assert text.count("step uv run python -m evals.") == 2  # the scenarios and the attacks
     assert "NIGHTLY_BUDGET_USD || '35'" in text
 
 
+def test_the_workflow_samples_each_trial_freshly() -> None:
+    """A response cache would replay one answer into every trial of a scenario."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "LLM_MODE: live" in text
+    assert "LLM_MODE: cached" not in text
+
+
 @pytest.mark.parametrize("missing", ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "SIMULATOR_MODEL"])
-def test_the_workflow_skips_without_keys(missing: str) -> None:
+def test_the_workflow_uses_the_local_model_without_keys(missing: str) -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     assert f'[ -n "${missing}" ]' in text
+    assert "uses: ./.github/actions/local-model" in text

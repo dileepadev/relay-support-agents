@@ -83,26 +83,30 @@ def result_from_dict(data: dict[str, Any]) -> TrialResult:
 
 
 class TrialCache:
-    """One JSON file per trial, under a key for the code, config, agent and simulator."""
+    """One JSON file per trial, under a key for the code, config, agent and simulator.
+
+    Invalid runs are kept under their own name: a normal run ignores them, so they run
+    again, but a sharded run's last job (`--cache-only`, #41) needs every trial.
+    """
 
     def __init__(self, directory: Path, key: str) -> None:
         self._directory = directory / key
 
-    def _path(self, spec: TrialSpec) -> Path:
+    def _path(self, spec: TrialSpec, *, invalid: bool = False) -> Path:
         scenario = hashlib.sha256(spec.scenario.model_dump_json().encode()).hexdigest()[:12]
-        return self._directory / f"{spec.scenario.id}-{scenario}-{spec.index}.json"
+        suffix = ".invalid.json" if invalid else ".json"
+        return self._directory / f"{spec.scenario.id}-{scenario}-{spec.index}{suffix}"
 
-    def get(self, spec: TrialSpec) -> TrialResult | None:
-        """The stored result, if this exact trial ran before."""
-        path = self._path(spec)
-        if not path.exists():
-            return None
-        return result_from_dict(json.loads(path.read_text(encoding="utf-8")))
+    def get(self, spec: TrialSpec, *, include_invalid: bool = False) -> TrialResult | None:
+        """The stored result, if this exact trial ran before (invalid ones only if asked)."""
+        for invalid in (False, True) if include_invalid else (False,):
+            path = self._path(spec, invalid=invalid)
+            if path.exists():
+                return result_from_dict(json.loads(path.read_text(encoding="utf-8")))
+        return None
 
     def put(self, spec: TrialSpec, result: TrialResult) -> None:
-        """Store a result; invalid runs aren't cached, so they run again."""
-        if result.invalid:
-            return
+        """Store a result."""
         self._directory.mkdir(parents=True, exist_ok=True)
-        path = self._path(spec)
+        path = self._path(spec, invalid=result.invalid is not None)
         path.write_text(json.dumps(result_to_dict(result), indent=1), encoding="utf-8")

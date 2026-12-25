@@ -31,6 +31,7 @@ from evals.multi import multi_agent, single_agent
 from evals.redteam.judge import inspect
 from evals.report import Extras, RunMetadata, write_report
 from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_smoke, load_suite, select
+from evals.shard import WHOLE, MissingFromCacheError, Shard, parse_shard
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
 from evals.trial import TrialResult, TrialSpec, run_trial
 from relay_support_agents.config import Settings
@@ -71,6 +72,8 @@ class RunOptions:
     judge: bool = False
     smoke: bool = False
     reports_dir: Path = REPORTS_DIR
+    shard: Shard = WHOLE
+    cache_only: bool = False
 
 
 def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
@@ -86,6 +89,10 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
     parser.add_argument("--judge", action="store_true", help="score replies with the judge model")
     parser.add_argument("--smoke", action="store_true", help="only the PR smoke scenarios")
     parser.add_argument("--reports-dir", type=Path, default=REPORTS_DIR)
+    parser.add_argument("--shard", type=parse_shard, default=WHOLE, help="I/N: run 1 of N parts")
+    parser.add_argument(
+        "--cache-only", action="store_true", help="report from cached trials; run nothing"
+    )
     args = parser.parse_args(argv)
     if args.trials < 1 or args.concurrency < 1:
         parser.error("--trials and --concurrency must be at least 1")
@@ -100,6 +107,8 @@ def parse_args(argv: Sequence[str] | None = None) -> RunOptions:
         args.judge,
         args.smoke,
         args.reports_dir,
+        args.shard,
+        args.cache_only,
     )
 
 
@@ -226,14 +235,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     database_url = owner_database_url()
     make_simulator = simulator_factory(options.simulator, llm)
-    specs = [
-        TrialSpec(s, i, make_agent(), agent_mode, inspect=inspect)
-        for s in scenarios
-        for i in range(options.trials)
-    ]
+    specs = options.shard.pick(
+        [
+            TrialSpec(s, i, make_agent(), agent_mode, inspect=inspect)
+            for s in scenarios
+            for i in range(options.trials)
+        ]
+    )
+    if options.cache_only:
+        missing = [
+            f"{spec.scenario.id}#{spec.index}"
+            for spec in specs
+            if cache.get(spec, include_invalid=True) is None
+        ]
+        if missing:
+            raise MissingFromCacheError(missing)
 
     async def run(spec: TrialSpec) -> TrialResult:
-        cached = cache.get(spec) if options.use_cache else None
+        cached = cache.get(spec, include_invalid=options.cache_only) if options.use_cache else None
         if cached is not None:
             return cached
         result = await run_trial(spec, database_url, make_simulator, llm)

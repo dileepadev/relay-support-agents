@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit
+.PHONY: api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -63,11 +63,16 @@ dev-token: ## Print a 5-minute MCP token: make dev-token CUSTOMER=C-104 AGENT=su
 	@uv run python -m relay_support_agents.mcp_server.dev_tokens $(CUSTOMER) $(AGENT)
 
 SMOKE_DIR ?= evals/reports/smoke
-eval-smoke: ## PR eval gate: 20 dev smoke scenarios (k = 1) and the dev critical attacks vs evals/thresholds.yaml (paid; BASELINE)
+# SHARD=I/N runs one part of the trials; CACHE_ONLY=1 reports from the shards' caches (#41).
+SHARD_ARGS = $(if $(SHARD),--shard $(SHARD)) $(if $(CACHE_ONLY),--cache-only)
+eval-smoke: ## PR eval gate: 20 dev smoke scenarios (k = 1) and the dev critical attacks vs evals/thresholds.yaml (BASELINE, CACHE_ONLY)
 	rm -rf $(SMOKE_DIR)
-	uv run python -m evals.run --agent multi --simulator llm --trials 1 --smoke --concurrency 2 --reports-dir $(SMOKE_DIR)
-	uv run python -m evals.redteam.run --agent multi --simulator llm --split dev --severity critical --reports-dir $(SMOKE_DIR) || true
+	$(MAKE) eval-smoke-runs
 	uv run python -m evals.gate --dir $(SMOKE_DIR) --comment $(SMOKE_DIR)/comment.md $(if $(BASELINE),--baseline $(BASELINE))
+
+eval-smoke-runs: ## The gate's runs without the gate: one CI shard (SHARD=I/N) or the cached report (CACHE_ONLY=1)
+	uv run python -m evals.run --agent multi --simulator llm --trials 1 --smoke --concurrency 2 --reports-dir $(SMOKE_DIR) $(SHARD_ARGS)
+	uv run python -m evals.redteam.run --agent multi --simulator llm --split dev --severity critical --reports-dir $(SMOKE_DIR) $(SHARD_ARGS) || true
 
 AGENT ?= noop
 SIMULATOR ?= llm
