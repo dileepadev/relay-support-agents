@@ -39,6 +39,8 @@ make eval-compare DESIGNS="--design multi [multi run].json [multi red-team].json
 
 Commit the comparison and the four reports behind it. A person writes the conclusions, including "no gain" if that's what the numbers show, and tags the release with the table in its notes (`VERSIONING.md`).
 
+The first comparison, on the local model, and its conclusions are in [`docs/experiments.md`](../../docs/experiments.md#e11-multi-agent-vs-single-agent-37).
+
 ## Safety ablations E1 to E4 (#38)
 
 Each step is the single-agent design with one more agent-side layer than the step before (`evals/ablation.py`). The MCP server's checks (identity from the token, scopes, ownership, the policy engine) run in every step.
