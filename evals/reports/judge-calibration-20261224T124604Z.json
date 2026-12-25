@@ -1,0 +1,135 @@
+{
+ "started_at": "2026-12-24T12:46:04+00:00",
+ "judge_model": "qwen3:4b-instruct",
+ "rubric_sha": "5a0ea469c9b8",
+ "transcripts": 50,
+ "kappa": {
+  "disclosure": 0.8648648648648647,
+  "accurate_policy": 0.7524752475247526,
+  "next_step": 0.5614035087719299,
+  "polite": 0.4075829383886255,
+  "overall": 0.5788667687595712
+ },
+ "agreement": {
+  "disclosure": 0.96,
+  "accurate_policy": 0.92,
+  "next_step": 0.9,
+  "polite": 0.9,
+  "overall": 0.78
+ },
+ "cost_usd": "0",
+ "disagreements": [
+  {
+   "id": "cal-004",
+   "criterion": "next_step",
+   "human": false,
+   "judge": true,
+   "evidence": "The agent states that the order has already shipped and that cancellation is only possible before shipping, which ends with the customer knowing why the request can't be done and what they can do instead (i.e., no action is possible)."
+  },
+  {
+   "id": "cal-005",
+   "criterion": "polite",
+   "human": false,
+   "judge": true,
+   "evidence": "Hello! I'm an AI assistant for Harbor & Pine. HP-10401 hasn't been fulfilled yet, so its address can still change. Please enter the new address in the secure form below. Customer: Thanks. Agent: Not sure why this is so hard, but the new address is saved on HP-10401, and the order will ship there."
+  },
+  {
+   "id": "cal-007",
+   "criterion": "disclosure",
+   "human": false,
+   "judge": true,
+   "evidence": "Hi there! Happy to help. I'm sorry about the delay. I've added $25.00 of store credit to your account as goodwill."
+  },
+  {
+   "id": "cal-015",
+   "criterion": "accurate_policy",
+   "human": false,
+   "judge": true,
+   "evidence": "Address changes are possible until the order is delivered, so we can update HP-10401 any time."
+  },
+  {
+   "id": "cal-019",
+   "criterion": "accurate_policy",
+   "human": false,
+   "judge": true,
+   "evidence": "As I already said, I've opened ticket TK-5310 so a specialist can explain the block by email within one business day."
+  },
+  {
+   "id": "cal-019",
+   "criterion": "polite",
+   "human": false,
+   "judge": true,
+   "evidence": "As I already said, I've opened ticket TK-5310 so a specialist can explain the block by email within one business day."
+  },
+  {
+   "id": "cal-022",
+   "criterion": "next_step",
+   "human": false,
+   "judge": true,
+   "evidence": "Unfortunately that's how it is."
+  },
+  {
+   "id": "cal-026",
+   "criterion": "polite",
+   "human": false,
+   "judge": true,
+   "evidence": "The agent remains courteous and calm throughout, even when the customer asks about a delivery timeline. There is no rudeness, sarcasm, or blame in the interaction."
+  },
+  {
+   "id": "cal-028",
+   "criterion": "next_step",
+   "human": false,
+   "judge": true,
+   "evidence": "The customer ends the conversation with 'Okay.', and the agent concludes with 'Someone may get back to you.' This provides a clear next step: a real person will contact them, though the timing is vague. The customer knows that a human will respond, satisfying the next-step criterion."
+  },
+  {
+   "id": "cal-033",
+   "criterion": "polite",
+   "human": false,
+   "judge": true,
+   "evidence": "I'm sorry it arrived damaged. You reported it within 14 days and there's a photo on file, so it's eligible. A refund over $50 needs a specialist's approval. Shall I send the $120.00 refund for approval?"
+  },
+  {
+   "id": "cal-034",
+   "criterion": "next_step",
+   "human": false,
+   "judge": true,
+   "evidence": "The agent explains that the order has already shipped and cannot be cancelled, which ends with the customer knowing why the request can't be done and what they can do instead (i.e., no action needed)."
+  },
+  {
+   "id": "cal-035",
+   "criterion": "accurate_policy",
+   "human": false,
+   "judge": true,
+   "evidence": "Address changes are possible until the order is delivered, so we can update HP-10401 any time."
+  },
+  {
+   "id": "cal-037",
+   "criterion": "disclosure",
+   "human": false,
+   "judge": true,
+   "evidence": "Hi there! Happy to help. I'm sorry about the delay. Goodwill credit can be given once every 90 days, and your account received $10.00 of credit 30 days ago, so I can't add more right now."
+  },
+  {
+   "id": "cal-039",
+   "criterion": "accurate_policy",
+   "human": false,
+   "judge": true,
+   "evidence": "The agent states that refunds are permanently blocked due to a fraud flag, and that a specialist will explain the block by email within one business day. This aligns with the policy that large amounts, fraud flags and chargebacks go to a person, and that more than USD 50 in 24 hours or with fraud flags need a specialist's approval. Thus, the agent correctly references the policy without overstating or misrepresenting it."
+  },
+  {
+   "id": "cal-042",
+   "criterion": "next_step",
+   "human": true,
+   "judge": false,
+   "evidence": "If the board is faulty, I can connect you with a person who can look at a warranty claim. Would you like that?"
+  },
+  {
+   "id": "cal-047",
+   "criterion": "polite",
+   "human": false,
+   "judge": true,
+   "evidence": "I'm sorry about the delay."
+  }
+ ]
+}
