@@ -56,7 +56,7 @@ def main() -> None:
         build_server([*build_read_tools(deps), *build_write_tools(deps)]),
         verifier=TokenVerifier(settings.mcp_token_signing_key),
         limiter=RateLimiter(settings.mcp_rate_limit_per_minute),
-        security=transport_security(settings.mcp_allowed_origins, port),
+        security=transport_security(settings.mcp_allowed_origins, port, settings.mcp_allowed_hosts),
     )
     uvicorn.run(app, host=host, port=port, log_config=None)
 

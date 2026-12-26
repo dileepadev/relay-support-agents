@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. See docs/infrastructure.md.
+
+domain_name     = "api.relay.example.com"
+route53_zone_id = "Z0000000000000000000"
+web_origins     = ["https://relay-demo.vercel.app"]
+alert_email     = "ops@example.com"
+
+# Overrides of .env.example's values. The deployed demo calls the configured models
+# (live) unless you want the free, scripted conversations of the local demo.
+app_settings = {
+  LLM_MODE = "live"
+}
