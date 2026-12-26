@@ -98,7 +98,7 @@ export default defineConfig({
           [LEAD.username]: staffHash(LEAD),
         }),
         STAFF_LEADS: JSON.stringify([LEAD.username]),
-        DEMO_PERSONAS: '["C-101", "C-104"]',
+        DEMO_PERSONAS: '["C-101", "C-104", "C-105"]',
         WEB_ORIGINS: JSON.stringify([WEB_URL]),
         CODE_DELIVERY: "demo",
       },
