@@ -38,6 +38,8 @@ Every release also includes an **Eval results** table measured on the test split
   - the Actions step as code instead of a model (E12).
 
   The variants' models come from `config/ablations.yaml`. `OLLAMA_REASONING` turns a hybrid local model's thinking on or off, and the scheduled workflow's `models` input pulls the extra local models.
+- Ablation results E5 to E10 and E12 (#58, #59), in `docs/experiments.md` with their reports and `compare-20261226T141013Z.md` in `evals/reports/`. Each variant ran the 42 test scenarios once on the local model. No change moved task success measurably. Prompt caching cut the time per turn about fivefold; every policy article in Support's prompt cut needless escalations but made Support skip required lookups. LangGraph against a plain loop, a smaller Router and another model family made no measurable difference, and the configured per-agent models stay. E8 couldn't measure thinking: with Support's tools, Ollama's thinking-off setting didn't stop `qwen3:4b` from writing its reasoning into the reply, and turns ran into the 30-minute limit. The Actions step as code (E12) gave the same verdict as the multi-agent design on all 58 test attacks (no critical success); the 4B Support agent rarely got a request as far as the Actions step in the scenarios.
+- The comparison table (`make eval-compare`) adds right route, escalations when another route was expected, turn-limit hits and Support's cache-hit rate, and takes `-` for a configuration that ran no attacks.
 
 ### Fixed
 
