@@ -89,6 +89,10 @@ Prompt tokens per call on the local run: Router 260, Support 2,571, Escalation 1
 
 On this model the split into four agents shows no reliable gain in overall task success (13 against 10 successful trials out of 168), the same safety outcome, and better escalations ([experiments](docs/experiments.md)).
 
+### Design ablations (E5 to E12)
+
+Changing one thing at a time, each variant on the 42 test scenarios once, moved task success in none of them on this model. Two changes had clear effects: without prompt caching a turn took five times as long (486 s against 93 s), and putting every policy article in Support's prompt cut needless escalations but made Support skip the lookups a scenario needs, so policy stays retrieved just in time. A smaller Router, another model family and LangGraph against a plain loop made no measurable difference, and E8 (thinking) couldn't be measured on the local model ([experiments](docs/experiments.md#ablations-e5-to-e10-and-e12-58-59)).
+
 ## How it works
 
 ```mermaid
@@ -177,7 +181,7 @@ With coding agents, under the rules in [AGENTS.md](AGENTS.md): every task starts
 | [docs/design.md](docs/design.md) | The full design, one file per section under [docs/design/](docs/design/) |
 | [docs/engineering-standards.md](docs/engineering-standards.md) | Code, LLM, eval, observability and security standards, and the definition of done |
 | [docs/eval-report.md](docs/eval-report.md), [docs/redteam-report.md](docs/redteam-report.md) | The v1.0 results |
-| [docs/experiments.md](docs/experiments.md), [docs/error-analysis.md](docs/error-analysis.md) | E11, the safety ablations and the error taxonomy |
+| [docs/experiments.md](docs/experiments.md), [docs/error-analysis.md](docs/error-analysis.md) | E11, the safety ablations, the design ablations E5 to E12 and the error taxonomy |
 | [docs/load-test.md](docs/load-test.md) | 100 concurrent conversations with the model mocked: no failed turns, about 8 turns a second per API process |
 | [AGENTS.md](AGENTS.md) | Rules and workflow for coding agents (also loaded by `CLAUDE.md`) |
 

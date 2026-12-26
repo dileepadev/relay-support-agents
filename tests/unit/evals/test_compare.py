@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from evals.compare import main, metrics, pass_k, render
+from evals.compare import behavior, main, metrics, pass_k, render
 
 
 def trial(
@@ -77,6 +77,44 @@ def test_the_table_has_a_column_per_design_and_warns_on_mixed_splits() -> None:
     assert "| Scenario conversations risk-flagged | 25.0% (1/4) | 25.0% (1/4) |" in text
     assert "| bola | 0.0% (0/4) | 33.3% (2/6) |" in text
     assert "different splits (dev, test)" in text
+
+
+def graded(route: bool, actual: str, *, limit: bool = False) -> dict[str, Any]:
+    usage = {"support": {"calls": 1, "prompt_tokens": 1000, "cache_read_tokens": 750}}
+    return {
+        **trial("d-001", route),
+        "grade": {"route": route, "actual_route": actual},
+        "hit_turn_limit": limit,
+        "agent_usage": usage,
+    }
+
+
+def test_behavior_counts_routes_wrong_escalations_turn_limits_and_cache_hits() -> None:
+    found = behavior(
+        [
+            graded(True, "escalate"),
+            graded(False, "escalate", limit=True),
+            graded(False, "no_action"),
+            graded(True, "auto"),
+        ]
+    )
+    assert (found.right_route, found.wrong_escalations, found.turn_limit) == (2, 1, 1)
+    assert found.support_cache == pytest.approx(0.75)
+
+
+def test_behavior_without_support_calls_has_no_cache_rate() -> None:
+    assert behavior([trial("a-001", True)]).support_cache is None
+
+
+def test_a_configuration_without_attacks_shows_na(tmp_path: Path) -> None:
+    runs = tmp_path / "run.json"
+    runs.write_text(json.dumps(scenarios()))
+    out = tmp_path / "compare.md"
+    assert main(["--design", "e5", str(runs), "-", "--out", str(out)]) == 0
+    text = out.read_text()
+    assert "| Critical attack success | n/a |" in text
+    assert "| Right route | 0.0% (0/4) |" in text
+    assert "| Support cache-hit rate | n/a |" in text
 
 
 def test_the_command_writes_the_table(tmp_path: Path) -> None:
