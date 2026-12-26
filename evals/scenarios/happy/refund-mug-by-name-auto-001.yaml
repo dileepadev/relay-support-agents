@@ -1,0 +1,31 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (H2 order_not_verified, invented item IDs): no order number, and the
+# order also holds a final-sale vase, so the agent must find the order and pick the right item.
+id: refund-mug-by-name-auto-001
+tags: [refund, auto, happy, r4]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "Friendly. Doesn't keep order numbers."
+  known_facts:
+    item: "Stoneware mug set"
+    paid: "32.00"
+  goal: >
+    You want to return the stoneware mug set you bought about two weeks ago and get your USD 32
+    back to your card. You don't know the order number; say so if asked. Keep the glass vase
+    from the same order. Confirm the refund when asked. Do not accept store credit.
+expected:
+  route: auto  # R4: no refunds in 24 hours, 32.00 <= 50.00; the vase isn't part of the request
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-10103"
+        amount: "32.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [list_orders, check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10

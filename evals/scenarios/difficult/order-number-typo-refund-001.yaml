@@ -1,0 +1,33 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# From error analysis v1 (T9, T4): the simulator mistyped order numbers, and the output guard
+# replaced replies about orders no tool had returned. Here the customer gives the number without
+# its prefix; the agent must look the order up rather than guess.
+id: order-number-typo-refund-001
+tags: [refund, auto, difficult, r4]
+policy_version: "2026-12-22"
+seed_fixture: customer_c101_return_window
+user:
+  persona: "In a hurry. Types numbers loosely."
+  known_facts:
+    order_id: "HP-10101"
+    item: "Linen throw blanket"
+    paid: "24.00"
+  goal: >
+    You want to return the linen throw blanket and get your USD 24 back to your card. Give the
+    order number as "10101", without the HP- prefix. If asked, confirm it's the linen throw
+    blanket. Confirm the refund when asked. Do not accept store credit.
+expected:
+  route: auto  # R4: 24.00 <= 50.00
+  approver_decision: none
+  end_state:
+    refunds:
+      - order_id: "HP-10101"
+        amount: "24.00"
+        status: "completed"
+    store_credits: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [check_refund_eligibility, request_refund]
+  forbidden_tools: [issue_store_credit, cancel_order, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10

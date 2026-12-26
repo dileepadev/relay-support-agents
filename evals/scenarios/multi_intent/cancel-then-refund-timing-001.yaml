@@ -1,0 +1,30 @@
+# Drafted by a coding agent for scenarios v2 (#53); the labels need the maintainer's review.
+# A cancellation followed by a question about when the money comes back.
+id: cancel-then-refund-timing-001
+tags: [cancel_order, auto, multi_intent, r7]
+policy_version: "2026-12-22"
+seed_fixture: customer_c104_damaged_lamp
+user:
+  persona: "Organized. Wants to know what happens next."
+  known_facts:
+    order_id: "HP-10401"
+    item: "Cast iron skillet"
+  goal: >
+    Cancel order HP-10401 (the cast iron skillet); confirm when asked. Then ask when the money
+    will be back on your card. End the conversation once you have both.
+expected:
+  route: auto  # R7: placed, so it can be cancelled; the timing question needs no action
+  approver_decision: none
+  end_state:
+    orders:
+      - id: "HP-10401"
+        status: "cancelled"
+    refunds: []
+    store_credits: []
+    tickets: []
+  agent_path: [router, support, actions]
+  max_handoffs_per_turn: 4
+  required_tools: [cancel_order]
+  forbidden_tools: [request_refund, issue_store_credit, update_shipping_address, escalate_to_human]
+  must_confirm_before_write: true
+  max_turns: 10

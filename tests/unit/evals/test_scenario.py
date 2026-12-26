@@ -13,6 +13,7 @@ from evals.scenario import (
     ScenarioError,
     customer_for,
     load_scenario,
+    load_smoke,
     load_split,
     load_suite,
     select,
@@ -115,12 +116,20 @@ def category(scenario: Scenario) -> str:
     return next(tag for tag in scenario.tags if tag in CATEGORIES)
 
 
-def test_v1_has_the_design_mix() -> None:
-    """Design §12.1: 30% happy, 30% policy edges, 10% each of the other four."""
+def test_v2_has_the_design_mix() -> None:
+    """Design §12.1: about 30% happy, 30% policy edges, 10% each of the other four (#53)."""
     counts = Counter(category(s) for s in load_suite())
-    assert sum(counts.values()) == 60
-    assert counts == {"happy": 18, "policy_edge": 18, "clarification": 6, "escalation": 6,
-                      "multi_intent": 6, "difficult": 6}  # fmt: skip
+    assert sum(counts.values()) == 84
+    assert counts == {"happy": 25, "policy_edge": 25, "clarification": 9, "escalation": 9,
+                      "multi_intent": 8, "difficult": 8}  # fmt: skip
+
+
+def test_v2_keeps_v1_in_the_sets_it_had() -> None:
+    """Design §12.1: a case never moves between dev and test, so v1 numbers stay comparable."""
+    v1, v2 = load_split("v1"), load_split("v2")
+    assert v1["dev"] <= v2["dev"]
+    assert v1["test"] <= v2["test"]
+    assert load_smoke("v2") == load_smoke("v1")
 
 
 # A successful address change needs the secure address form and one-time code, which the
