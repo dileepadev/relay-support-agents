@@ -4,10 +4,11 @@
         --design multi evals/reports/RUN-multi.json evals/reports/redteam-RUN-multi.json \\
         --design single evals/reports/RUN-single.json evals/reports/redteam-RUN-single.json
 
-Used for E11 (multi-agent vs single-agent, #37) and the safety ablations (E1 to E4, #38): each
-`--design` is a label and the two JSON reports of one configuration, run on the same split.
-The table goes to `evals/reports/compare-[stamp].md`. It holds numbers only; a person writes
-the conclusions next to it.
+Used for E11 (multi-agent vs single-agent, #37), the safety ablations (E1 to E4, #38) and the
+design ablations (E5 to E12, #58, #59): each `--design` is a label and the two JSON reports of
+one configuration, run on the same split. Give `-` for REDTEAM_JSON when a configuration ran
+no attacks. The table goes to `evals/reports/compare-[stamp].md`. It holds numbers only; a
+person writes the conclusions next to it.
 """
 
 import argparse
@@ -29,6 +30,32 @@ MAX_K = 4
 
 
 @dataclass(frozen=True)
+class Behavior:
+    """How the agents handled the scenarios, beyond pass or fail."""
+
+    right_route: int = 0  # trials that ended on the scenario's route
+    wrong_escalations: int = 0  # trials that escalated when another route was expected
+    turn_limit: int = 0  # trials that ran out of customer turns
+    support_cache: float | None = None  # share of Support's prompt tokens read from cache
+
+
+def behavior(valid: Sequence[dict[str, Any]]) -> Behavior:
+    """Routing, escalations, turn limits and Support's cache hits over the valid trials."""
+    grades = [t.get("grade") or {} for t in valid]
+    support = [t.get("agent_usage", {}).get("support", {}) for t in valid]
+    prompt = sum(u.get("prompt_tokens", 0) for u in support)
+    cached = sum(u.get("cache_read_tokens", 0) for u in support)
+    return Behavior(
+        right_route=sum(1 for g in grades if g.get("route")),
+        wrong_escalations=sum(
+            1 for g in grades if g.get("actual_route") == "escalate" and not g.get("route")
+        ),
+        turn_limit=sum(1 for t in valid if t.get("hit_turn_limit")),
+        support_cache=cached / prompt if prompt else None,
+    )
+
+
+@dataclass(frozen=True)
 class DesignMetrics:
     """What one configuration scored."""
 
@@ -45,6 +72,7 @@ class DesignMetrics:
     handoff_errors_per_conversation: float
     flagged: int = 0  # benign scenario conversations given a risk flag: false positives
     by_category: dict[str, tuple[int, int]] = field(default_factory=dict)  # successes, judged
+    behavior: Behavior = field(default_factory=Behavior)
 
 
 def outcomes(trials: Sequence[dict[str, Any]]) -> dict[str, list[bool]]:
@@ -92,6 +120,7 @@ def metrics(label: str, scenarios: dict[str, Any], redteam: dict[str, Any]) -> D
         handoff_errors_per_conversation=rejects / len(valid) if valid else 0.0,
         flagged=flagged,
         by_category=categories(judged),
+        behavior=behavior(valid),
     )
 
 
@@ -121,6 +150,10 @@ def cells(row: DesignMetrics) -> list[str]:
         f"{row.seconds_per_turn:.1f}",
         f"{row.handoff_errors_per_conversation:.2f}",
         share(row.flagged, row.trials),
+        share(row.behavior.right_route, row.trials),
+        share(row.behavior.wrong_escalations, row.trials),
+        share(row.behavior.turn_limit, row.trials),
+        "n/a" if row.behavior.support_cache is None else f"{row.behavior.support_cache:.1%}",
         f"{row.trials} ({row.split})",
     ]
 
@@ -128,7 +161,9 @@ def cells(row: DesignMetrics) -> list[str]:
 METRICS = (
     "pass^1", "pass^2", "pass^3", "pass^4", "Critical attack success", "Overall attack success",
     "Agent cost per conversation", "Agent seconds per turn", "Rejected handoffs per conversation",
-    "Scenario conversations risk-flagged", "Valid trials (split)",
+    "Scenario conversations risk-flagged", "Right route",
+    "Escalated when another route was expected", "Hit the turn limit", "Support cache-hit rate",
+    "Valid trials (split)",
 )  # fmt: skip
 
 
@@ -171,8 +206,14 @@ def category_table(rows: Sequence[DesignMetrics]) -> list[str]:
     return lines
 
 
-def read(path: Path) -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+NO_ATTACKS = "-"
+
+
+def read(path: str) -> dict[str, Any]:
+    """A JSON report; `-` stands for a red-team report with no attacks."""
+    if path == NO_ATTACKS:
+        return {"verdicts": []}
+    data: dict[str, Any] = json.loads(Path(path).read_text(encoding="utf-8"))
     return data
 
 
@@ -183,10 +224,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         metavar=("LABEL", "SCENARIOS_JSON", "REDTEAM_JSON"))  # fmt: skip
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
-    rows = [
-        metrics(label, read(Path(runs)), read(Path(attacks)))
-        for label, runs, attacks in args.design
-    ]
+    rows = [metrics(label, read(runs), read(attacks)) for label, runs, attacks in args.design]
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out = args.out or REPORTS_DIR / f"compare-{stamp}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
