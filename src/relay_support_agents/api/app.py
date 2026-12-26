@@ -44,6 +44,7 @@ from relay_support_agents.domain.approvals import Decision, approve, reject
 from relay_support_agents.domain.policy import ApprovalLifetimes
 from relay_support_agents.domain.secure_input import AddressCheck, create, verify
 from relay_support_agents.mcp_server.auth import AgentName, AuthError, bearer_token
+from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.observability.tracing import Observation, span
 
 logger = logging.getLogger(__name__)
@@ -303,6 +304,7 @@ def queue_item(row: dict[str, Any], now: datetime, sla_minutes: int) -> dict[str
 
 def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoint
     app = FastAPI(title="Relay Support Agents API", version="0.5.0")
+    sign_ins = RateLimiter(deps.api.staff_login_attempts_per_minute)  # per username, per process
     if deps.api.web_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -349,6 +351,8 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
 
     @app.post("/v1/staff/session")
     async def staff_login(body: StaffLogin) -> dict[str, str | bool]:
+        if not sign_ins.allow(body.username, deps.clock()):
+            raise HTTPException(429, "too many sign-in attempts; try again in a minute")
         stored = deps.api.staff_accounts.get(body.username)
         if not await anyio.to_thread.run_sync(check_password, stored, body.password):
             raise HTTPException(401, "wrong username or password")
