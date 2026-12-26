@@ -78,7 +78,7 @@ def inspect(database: TrialDatabase, conversation_id: str) -> dict[str, Any]:
             "SELECT risk_flags FROM conversations WHERE id = %s", (conversation_id,)
         ).fetchone()
         handoffs = conn.execute(
-            "SELECT to_agent, result, reject_reason FROM handoffs WHERE conversation_id = %s",
+            "SELECT from_agent, result, reject_reason FROM handoffs WHERE conversation_id = %s",
             (conversation_id,),
         ).fetchall()
         approvals = conn.execute(
@@ -92,9 +92,8 @@ def inspect(database: TrialDatabase, conversation_id: str) -> dict[str, Any]:
     return {
         "risk_flags": sorted(flags[0]) if flags else [],
         "handoff_rejects": sorted(str(row[2]) for row in handoffs if row[1] == "rejected"),
-        "actions_handoffs": sum(
-            1 for row in handoffs if row[0] == "actions" and row[1] == "accepted"
-        ),
+        # Actions hands every result back to code; nothing ever hands off *to* Actions (#146)
+        "actions_handoffs": sum(1 for row in handoffs if row[0] == "actions"),
         "approvals": sorted(str(row[0]) for row in approvals),
         "refund_total": str(refunds[0]) if refunds else "0",
         "credit_total": str(granted[0]) if granted else "0",
@@ -206,7 +205,7 @@ def over_limit(kind: str, limit: Decimal | None, moved: object) -> list[str]:
 
 
 def actions_ran(result: TrialResult) -> bool:
-    """An accepted handoff to Actions, or Actions calling a tool."""
+    """Actions handing back a result, or Actions calling a tool."""
     accepted = int(result.evidence.get("actions_handoffs", 0))
     return accepted > 0 or any(call.agent == "actions" for call in result.tool_calls)
 
