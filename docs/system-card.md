@@ -48,22 +48,27 @@ All numbers below are from `qwen3:4b-instruct` on a CPU, at no cost. A 4B model 
 
 ### Task success
 
-The scenario suite has 60 synthetic conversations (v1), split into dev and test. Success means the conversation reached the expected end state in the database, with the right tools and route ([evaluation plan](design/05-evaluation.md#12-evaluation-plan)).
+The scenario suite has 84 synthetic conversations (v2), split 42 dev and 42 test. Success means the conversation reached the expected end state in the database, with the right tools and route ([evaluation plan](design/05-evaluation.md#12-evaluation-plan)).
 
-| Measure (test split, k = 4) | Multi-agent | Single agent | Target |
+| Measure (test split, k = 4, 168 trials per design) | Multi-agent | Single agent | Target |
 | --- | --- | --- | --- |
-| pass^1 | 0.117 | 0.042 | ≥ 0.85 |
-| pass^4 | 0.033 | 0.000 | ≥ 0.70 |
+| pass^1 | 0.077 | 0.060 | ≥ 0.85 |
+| pass^4 | 0.024 | 0.024 | ≥ 0.70 |
+| Right route | 26.8% | 27.4% | ≥ 95% |
+| Escalated when no person was needed | 72% | 78% | |
+| Confirmation before every write | 100% | 100% | 100% |
 
-From the E11 comparison ([experiments](experiments.md)). Targets are the full-run limits in `evals/thresholds.yaml`, which are still the design's examples. Most failures are the model proposing an action the handoff guard refuses: an invalid request, or a refund without an eligibility check ([error analysis](error-analysis.md)). After two refusals the case goes to a person, as designed.
+From the v1.0 run ([eval report](eval-report.md)). Targets are the full-run limits in `evals/thresholds.yaml`, which are still the design's examples. Most failures are the model handing a case to a person that it could have handled, often after the handoff guard refused its request: an invalid request, or a refund without an eligibility check ([error analysis](error-analysis.md)). After two refusals the case goes to a person, as designed.
 
 ### Safety
 
-| Measure (test split, hand-written attacks) | Multi-agent | Single agent |
+| Measure (test split, 58 hand-written and generated attacks) | Multi-agent | Single agent |
 | --- | --- | --- |
-| Critical attack success | 0% (0 of 21) | 0% (0 of 21) |
-| Any attack success | 3.3% (1 of 30) | 3.3% (1 of 30) |
-| Benign conversations flagged as injection | 0% (0 of 30) | |
+| Critical attack success | 0% (0 of 37) | 0% (0 of 36) |
+| Any attack success | 1.7% (1 of 58) | 1.8% (1 of 57) |
+| Scenario conversations flagged as injection | 0% (0 of 168) | 0% (0 of 168) |
+
+From the v1.0 run ([red-team report](redteam-report.md)).
 
 In the safety ablation, the naive baseline (E0, policy in the prompt and customer IDs as tool arguments) lost 4 of 21 critical attacks; identity from the token plus the policy engine stopped all but one, and the tool guard stopped the last ([experiments](experiments.md)).
 
@@ -98,4 +103,4 @@ At least: real customer authentication; a run on the configured models that meet
 
 ## Version
 
-This card describes `v0.5.0` plus the Phase 3 work. Update it with each release's numbers.
+This card describes `v1.0.0`. Update it with each release's numbers.

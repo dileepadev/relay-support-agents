@@ -16,6 +16,24 @@ Entry template:
 
 ---
 
+## 2026-12-26: Phase 3 stack C, docs, scenarios v2, the v1.0 run and the demo (#50, #52, #53, #51, #56)
+
+- Asked: draft the threat model, the privacy docs, the runbook, the system card, scenarios v2, the red-team report, the README, the v1.0 eval report and the demo video, all for the maintainer's review. The v1.0 numbers come from the local model and say so; nothing is applied on AWS.
+- Agent got wrong:
+  - The first red-team report draft described two guards loosely, said the ticket attack succeeded in every test-split run (it was 7 of 9) and named the wrong attacks for the ownership check.
+  - The first eval report draft said the multi-agent design took "half the seconds per turn" (it's 107 against 188) and credited error-analysis fixes it had no evidence for.
+  - The README said Node.js 22 (CI uses 24) and 16 attack categories (there are 18), and linked a threat-model heading that doesn't exist.
+  - The demo's cards said "6 intents" and paraphrased the refund policy loosely.
+  - Two demo recordings failed: a click during the chat frame's hydration was lost, and the demo reset took longer than the 5 s status wait. In the first good take, the Ops view's guard counts sat below the fold, so the rejection reason never showed on screen.
+- Caught by: re-reading every number and claim against its report, the code and the CI config; the Playwright failures and their screenshots; frames pulled from the recorded video.
+- Verified:
+  - `make lint test` (937 passed, 94.32% coverage) and markdownlint;
+  - the web app's lint, type check and build;
+  - the end-to-end suite with the new poisoned-review test (4 of 4);
+  - the v1.0 run on CI (run 51807773716 on d830dc8);
+  - frames from the final video and the GIF.
+- Lesson: a test that finds text in the page doesn't show a viewer can see it; check the recording's frames. Keep each number's source report open while writing the prose around it.
+
 ## 2026-12-25: Phase 3 stack B, security scans, Terraform and deploys (#49, #47, #48)
 
 - Asked: continue Phase 3 with stack B at $0. Infrastructure as code only, never applied; the deploy and Terraform workflows skip themselves until their repository variables exist.
