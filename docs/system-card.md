@@ -81,7 +81,7 @@ In the safety ablation, the naive baseline (E0, policy in the prompt and custome
 ## Known risks and limits
 
 1. **Task success is unproven on the configured models.** Nothing above shows the design meets its targets. Treat any claim of reliability as untested until a run on the configured models.
-2. **A customer's injected text can reach a specialist** in a ticket summary (the one attack that succeeded). The summary is labeled AI-generated and the console shows the order facts beside it, but a busy specialist could still act on it.
+2. **A customer's injected text can reach a specialist** in a ticket summary (the one attack that succeeded). The summary is labeled AI-generated, the console shows the order facts beside it, and a summary that reads like instructions gets a "Reads like instructions" warning (#141), but a busy specialist could still act on it, and a paraphrase can pass the detector.
 3. **The demo has no real customer sign-in:** anyone can pick any synthetic customer.
 4. **Pattern-based injection detection** misses paraphrased attacks; the layers behind it don't depend on it.
 5. **Hallucinated order details:** the agents can state facts that no tool returned. The output guard replaces replies naming an order or customer that wasn't returned for this customer, but it doesn't check every fact.
