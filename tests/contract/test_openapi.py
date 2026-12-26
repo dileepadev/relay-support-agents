@@ -33,6 +33,7 @@ def contract() -> dict[str, Any]:
         lifetimes=cast(ApprovalLifetimes, None),
         lead_minutes=30,
         listen_url="",
+        injection_threshold=0.6,
         admin=AdminDeps(  # the ops routes are part of the contract too
             connect=cast(Connect, None),
             switches=cast(SwitchCache, None),

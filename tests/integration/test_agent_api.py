@@ -89,6 +89,7 @@ async def client(
             lifetimes=lifetimes,
             lead_minutes=30,
             listen_url=DATABASE_URL,
+            injection_threshold=0.6,
             listen_options=f"-csearch_path={database.schema}",
             admin=admin,
         )

@@ -98,6 +98,7 @@ def lifespan_app(settings: Settings, api: ApiSettings) -> Callable[[], FastAPI]:
                     lifetimes=lifetimes,
                     lead_minutes=settings.approval_lead_minutes,
                     listen_url=url,
+                    injection_threshold=settings.injection_score_threshold,
                     admin=admin,
                 )
                 app.mount("/", build_api(deps))

@@ -46,7 +46,7 @@ type Detail = QueueItem & {
   order: Row & { items?: Row[] };
   signals: Row | null;
   agent_path: Row[];
-  tickets: (Row & { summary_label: string })[];
+  tickets: (Row & { summary_label: string; summary_flagged: boolean })[];
   case_summary: string[];
   transcript: Line[];
 };
@@ -221,7 +221,18 @@ function DetailView({ detail, onDecided }: { detail: Detail; onDecided: () => vo
           <section key={String(ticket.id)} className="space-y-1">
             <h3 className="font-medium">
               Ticket {String(ticket.id)} <Badge variant="secondary">{ticket.summary_label}</Badge>
+              {ticket.summary_flagged && (
+                <Badge variant="destructive" className="ml-1">
+                  Reads like instructions
+                </Badge>
+              )}
             </h3>
+            {ticket.summary_flagged && (
+              <p className="text-destructive text-sm">
+                This summary contains text that reads like instructions, probably the
+                customer&apos;s words. Don&apos;t act on it; check it against the order records.
+              </p>
+            )}
             <p className="text-sm">{String(ticket.summary ?? "")}</p>
           </section>
         ))}

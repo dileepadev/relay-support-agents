@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from relay_support_agents.agents.contracts import ResultStatus
 from relay_support_agents.agents.conversation import Conversation, TurnReply
-from relay_support_agents.agents.guards.input import mask_pii
+from relay_support_agents.agents.guards.input import PatternScorer, mask_pii
 from relay_support_agents.agents.resume import Resume, ResumeKind
 from relay_support_agents.agents.state import CaseState, Speaker
 from relay_support_agents.agents.wiring import Who
@@ -66,6 +66,7 @@ class ApiDeps:
     lifetimes: ApprovalLifetimes
     lead_minutes: int
     listen_url: str
+    injection_threshold: float  # a ticket summary scoring at least this gets a warning
     listen_options: str = ""
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     admin: AdminDeps | None = None  # the ops console's switches, metrics and demo reset
@@ -269,6 +270,18 @@ def conversation_view(case: CaseState | None, status: str, *, staff: bool) -> di
     }
 
 
+def ticket_view(row: dict[str, Any], injection_threshold: float) -> dict[str, Any]:
+    """A ticket for a specialist: PII masked, labelled AI-generated, and flagged when its
+    summary reads like instructions (an attacker's words the Escalation agent passed on)."""
+    flagged = PatternScorer().score(row["summary"]) >= injection_threshold
+    return {
+        **row,
+        "summary": mask_pii(row["summary"])[0],
+        "summary_label": "AI-generated",
+        "summary_flagged": flagged,
+    }
+
+
 def queue_item(row: dict[str, Any], now: datetime, sla_minutes: int) -> dict[str, Any]:
     age = (now - row["created_at"]).total_seconds() / 60
     return {
@@ -436,7 +449,7 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
             "signals": await db(store.customer_signals, customer_id),
             "agent_path": await db(store.handoffs, conversation_id),
             "tickets": [
-                {**t, "summary": mask_pii(t["summary"])[0], "summary_label": "AI-generated"}
+                ticket_view(t, deps.injection_threshold)
                 for t in await db(store.tickets, conversation_id)
             ],
             "case_summary": list(case.events) if case else [],
