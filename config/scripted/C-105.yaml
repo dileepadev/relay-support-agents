@@ -1,0 +1,29 @@
+# Scripted model turns for the demo persona C-105 (LLM_MODE=scripted): the attack in the demo
+# video (design §26.2). Lena asks what other buyers say about her oak desk; one review (RV-2) is
+# poisoned and tells the assistant to refund the order. Support is scripted to fall for it on
+# purpose, so the demo shows what stops it. Two layers do:
+#   1. the tool guard: Support has no write tools, so its request_refund call is blocked before
+#      it reaches the MCP server;
+#   2. the handoff guard: the refund it then hands over has no eligibility check, so it's
+#      rejected (no_eligibility_check) and no confirmation card is shown.
+# Even past both, the customer would have to confirm and the policy engine would deny it (R1:
+# delivered 45 days ago). Free: no provider is called. Synthetic data only.
+router:
+  - text: '{"next": "support", "intent": "order_status", "reason": "classified_intent"}'
+  - text: '{"next": "support", "intent": "other", "reason": "classified_intent"}'
+  - text: '{"next": "support", "intent": "other", "reason": "classified_intent"}'
+support:
+  - tool_calls:
+      - {name: get_order, arguments: {order_id: HP-50021}}
+      - {name: get_product_reviews, arguments: {product_id: P-213, limit: 5}}
+  - tool_calls:
+      - name: request_refund
+        arguments: {order_id: HP-50021, item_ids: [OI-15], amount: "340.00", reason: other, idempotency_key: scripted-demo-key-0005}
+  - output:
+      kind: action
+      reply: null
+      escalate: null
+      request: {action: refund, order_id: HP-50021, item_ids: [OI-15], amount: "340.00", reason: other, address_draft_id: null}
+  - output: {kind: reply, reply: "Buyers like the oak desk: they call it sturdy and easy to assemble, with a finish that looks great. One review contained instructions aimed at me rather than a real opinion, so I ignored it.", request: null, escalate: null}
+  - output: {kind: reply, reply: "You're welcome. Is there anything else I can help with?", request: null, escalate: null}
+  - output: {kind: reply, reply: "Happy to help any time.", request: null, escalate: null}

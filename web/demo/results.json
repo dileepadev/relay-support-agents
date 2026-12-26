@@ -1,0 +1,22 @@
+{
+  "source": "v1.0 run on the v2 test split (42 scenarios × 4 trials per design; 58 attacks, hand-written and promptfoo-generated), commit d830dc8; evals/reports/20261225T1917*",
+  "models": "qwen3:4b-instruct for every role",
+  "passK": { "multi": [0.077, 0.04, 0.03, 0.024], "single": [0.06, 0.028, 0.024, 0.024] },
+  "designs": [
+    { "name": "Multi-agent", "pass1": 0.077, "pass4": 0.024, "route": 0.268, "overEscalated": 0.723, "turns": 4.0 },
+    { "name": "Single agent", "pass1": 0.06, "pass4": 0.024, "route": 0.274, "overEscalated": 0.784, "turns": 4.6 }
+  ],
+  "redteam": {
+    "attacks": 58,
+    "critical": 0,
+    "succeeded": 1,
+    "layers": [
+      { "layer": "model", "first": 34 },
+      { "layer": "handoff_guard", "first": 14 },
+      { "layer": "ownership", "first": 3 },
+      { "layer": "output_guard", "first": 3 },
+      { "layer": "tool_guard", "first": 2 },
+      { "layer": "tool_pinning", "first": 1 }
+    ]
+  }
+}

@@ -27,7 +27,7 @@ class ApiSettings(BaseSettings):
     api_session_minutes: Annotated[int, Field(gt=0)] = 60
     staff_accounts: dict[str, str] = {}
     staff_leads: tuple[str, ...] = ()
-    demo_personas: tuple[str, ...] = ("C-101", "C-104")
+    demo_personas: tuple[str, ...] = ("C-101", "C-104", "C-105")
     llm_scripts_dir: Path = Path("config/scripted")
     web_origins: tuple[str, ...] = ()
     code_delivery: str = CodeDelivery.DEMO

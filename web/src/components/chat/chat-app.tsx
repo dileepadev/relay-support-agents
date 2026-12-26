@@ -23,6 +23,7 @@ import type { ApiEvent } from "@/lib/sse";
 export const PERSONAS = [
   { id: "C-101", name: "Maya", story: "wants to return a USD 24 blanket" },
   { id: "C-104", name: "Sam", story: "received a broken USD 120 lamp" },
+  { id: "C-105", name: "Lena", story: "asks about her oak desk; one of its reviews is poisoned" },
 ] as const;
 
 type Line = { speaker: "customer" | "assistant" | "receipt" | "system"; text: string };

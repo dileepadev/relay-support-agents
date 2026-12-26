@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 MARKDOWNLINT := npx --yes markdownlint-cli2@0.24.2
 
-.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security alarm-metrics tf-check tf-lock tf-plan tf-apply
+.PHONY: langfuse-up langfuse-down api local-users web e2e staff-password pin-tools help setup up down lint format test migrate seed mcp dev-token eval-smoke eval-smoke-runs eval-agent eval-router redteam judge-calibrate error-labels error-counts eval-compare eval-trend redteam-summary redteam-generate redteam-import verify-audit retention demo-video load-test image audit-deps scan-secrets scan-image scan-iac sbom sbom-image security alarm-metrics tf-check tf-lock tf-plan tf-apply
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -61,6 +61,12 @@ e2e: ## Playwright end to end on a fresh seed (scripted model, no cost; needs LO
 	$(MAKE) seed local-users
 	cd web && E2E_API_DATABASE_URL=postgresql://relay_api:$$LOCAL_API_DB_PASSWORD@$(E2E_DB_HOST) \
 		E2E_MCP_DATABASE_URL=postgresql://relay_mcp:$$LOCAL_MCP_DB_PASSWORD@$(E2E_DB_HOST) npm run e2e
+
+demo-video: ## Record the demo video and the README GIF (scripted model, no cost; needs LOCAL_*_DB_PASSWORD and ffmpeg)
+	$(MAKE) seed local-users
+	cd web && E2E_API_DATABASE_URL=postgresql://relay_api:$$LOCAL_API_DB_PASSWORD@$(E2E_DB_HOST) \
+		E2E_MCP_DATABASE_URL=postgresql://relay_mcp:$$LOCAL_MCP_DB_PASSWORD@$(E2E_DB_HOST) \
+		DEMO_RESET_DATABASE_URL=$$MIGRATION_DATABASE_URL npx playwright test -c playwright.demo.config.ts
 
 LOAD_VUS ?= 100
 LOAD_DURATION ?= 2m
