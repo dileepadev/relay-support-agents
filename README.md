@@ -163,7 +163,7 @@ It has never been applied ([infrastructure](docs/infrastructure.md)).
 - **Synthetic data and simulated payments.** No real customers, cards or payouts.
 - **Never run on the configured models.** The next step is one funded run of the test split on the Claude models in `.env.example`, to replace the local-model numbers above.
 - **Low task success on the local model,** mostly unneeded escalations; error analysis on a stronger model would show which failures remain.
-- **Open security findings:** ticket text can repeat a customer's instructions, and the staff login has no lockout ([threat model](docs/threat-model.md#residual-risks-and-findings)).
+- **Residual security risks:** the two highest-ranked are fixed (ticket summaries that read like instructions get a warning in the console, #141; staff sign-in is rate-limited, #143). The other six are accepted or tracked, each with its reason ([threat model](docs/threat-model.md#residual-risks-and-findings)).
 - **Agent-drafted labels.** Scenario, attack and judge-calibration labels were drafted by a coding agent for the maintainer's review.
 
 ## How it was built
