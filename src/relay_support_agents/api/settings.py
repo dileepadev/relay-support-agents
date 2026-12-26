@@ -27,6 +27,7 @@ class ApiSettings(BaseSettings):
     api_session_minutes: Annotated[int, Field(gt=0)] = 60
     staff_accounts: dict[str, str] = {}
     staff_leads: tuple[str, ...] = ()
+    staff_login_attempts_per_minute: Annotated[int, Field(gt=0)] = 5  # per username, then 429
     demo_personas: tuple[str, ...] = ("C-101", "C-104", "C-105")
     llm_scripts_dir: Path = Path("config/scripted")
     web_origins: tuple[str, ...] = ()

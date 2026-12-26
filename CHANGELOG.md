@@ -43,6 +43,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 - The scheduled eval runs no longer fail at the end when GitHub refuses to open the trend pull request with the workflow's own token (#41): the trend stays on the `eval-trend` branch, and the run's summary links it.
 - An escalation ticket that repeats a customer's injected instruction is now marked in the approvals console (#141): the console scores each ticket summary with the input guard's injection detector and, at or above `INJECTION_SCORE_THRESHOLD`, shows "Reads like instructions" with a warning not to act on it. It closes the open finding of the v1.0 red-team report.
+- Staff sign-in is rate-limited (#143): after `STAFF_LOGIN_ATTEMPTS_PER_MINUTE` attempts (default 5) for one username within a minute, the API answers 429 until the minute passes. Every residual risk in `docs/threat-model.md` now has its decision: fixed, accepted or tracked in the backlog.
 
 ## [v0.5.0] - 2026-12-25
 

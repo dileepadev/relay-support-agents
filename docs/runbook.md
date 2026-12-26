@@ -37,6 +37,8 @@ The demo has one operator, the maintainer, so "page the on-call" means the maint
 
 Signs: the `security-event` alarm, a spike in guard triggers on the Ops tab, refunds or credits that look wrong, or a report from a specialist.
 
+A staff member who gets "too many sign-in attempts" (HTTP 429) has hit the sign-in limit, `STAFF_LOGIN_ATTEMPTS_PER_MINUTE` attempts per username per minute; it lifts a minute after the last attempt. Many 429s for one username mean someone is guessing its password: rotate it (`make staff-password`, then update `STAFF_ACCOUNTS` and redeploy).
+
 1. **Stop the money.** On the Ops tab, turn **Write tools** off (a lead account is needed). Refunds, cancellations, address changes and credits stop within 10 seconds on every instance; customers who ask for one get a ticket. Support keeps answering. If the agents themselves are misbehaving (for example, leaking data in replies), turn **Agents** off too, so every message gets a ticket and no model is called.
 2. **Check the record.** Click **Verify chain** on the Audit tab, or run `make verify-audit`. A broken chain means someone with database access changed rows: treat it as a database compromise, rotate the database passwords (Secrets Manager, then redeploy) and keep a snapshot for investigation.
 3. **Find what happened.** Filter the Audit tab by the customer or the conversation. Open the turn's trace in Langfuse to see which layer stopped what: the input guard, the tool guard, the handoff guard, the policy engine or the MCP server's scope check. List the money that moved: `SELECT * FROM refunds WHERE customer_id = '[id]' ORDER BY created_at DESC;` and the same for `store_credits`.
