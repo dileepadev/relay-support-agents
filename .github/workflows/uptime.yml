@@ -1,0 +1,27 @@
+name: Uptime
+
+# An external uptime check on the live demo (#48): every 15 minutes, GitHub's runners ask the
+# API's health endpoint, from outside AWS. A failed run emails the maintainer, as any failed
+# workflow does. Skipped until the repository variable DEMO_URL is set; keep the workflow
+# disabled while no demo is running (docs/infrastructure.md).
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    name: Health check
+    if: vars.DEMO_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: GET /healthz (3 tries, 20 s apart)
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}
+        run: |
+          curl --fail --silent --show-error --max-time 10 \
+            --retry 3 --retry-delay 20 --retry-all-errors "$DEMO_URL/healthz"

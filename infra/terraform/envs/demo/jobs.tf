@@ -16,8 +16,12 @@ module "jobs" {
   kms_key_arn        = aws_kms_key.app.arn
   log_retention_days = var.log_retention_days
   environment        = { LOG_LEVEL = lookup(local.app_settings, "LOG_LEVEL", "INFO") }
+  # The deploy runs this task with `python -m relay_support_agents.db.deploy` (#48), which
+  # migrates and gives relay_api and relay_mcp their passwords.
   secrets = {
     MIGRATION_DATABASE_URL = module.secrets.arns["MIGRATION_DATABASE_URL"]
+    RELAY_API_DB_PASSWORD  = module.secrets.arns["RELAY_API_DB_PASSWORD"]
+    RELAY_MCP_DB_PASSWORD  = module.secrets.arns["RELAY_MCP_DB_PASSWORD"]
   }
 }
 

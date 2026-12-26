@@ -45,6 +45,7 @@ variables {
   domain_name     = "relay.example.com"
   route53_zone_id = "Z0000000000000000000"
   web_origins     = ["https://relay-demo.example.com"]
+  alert_email     = "ops@example.com"
 }
 
 run "plan" {

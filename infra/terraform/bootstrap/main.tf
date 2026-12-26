@@ -1,6 +1,6 @@
 # The state bootstrap (#47): the S3 bucket that holds envs/demo's Terraform state, with
-# S3's native lock file. Apply it once per account with local state; `terraform destroy`
-# in envs/demo leaves it in place.
+# S3's native lock file, and the CI roles that plan and apply it (ci.tf, #48). Apply it
+# once per account with local state; `terraform destroy` in envs/demo leaves it in place.
 
 terraform {
   required_version = ">= 1.11"

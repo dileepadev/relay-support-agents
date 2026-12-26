@@ -38,5 +38,8 @@ tests/load/results/
 .terraform.tfstate.lock.info
 *.tfvars
 !*.tfvars.example
+infra/terraform/envs/*/tfplan
+infra/terraform/envs/*/*.log
+infra/terraform/envs/*/plan-summary.txt
 backend.hcl
 crash.log

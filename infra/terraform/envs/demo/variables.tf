@@ -51,6 +51,7 @@ variable "alert_email" {
   description = "Where alarms and budget alerts are emailed (confirm the subscription email)."
   type        = string
   default     = null
+  sensitive   = true # a person's address; keeps it out of plan output on public pull requests
 }
 
 variable "budget_alerts_usd" {
@@ -71,11 +72,6 @@ variable "github_subjects" {
   default     = ["repo:dileepadev/relay-support-agents:ref:refs/heads/main"]
 }
 
-variable "existing_github_oidc_provider_arn" {
-  description = "The account's GitHub OIDC provider, if one exists already; null creates it."
-  type        = string
-  default     = null
-}
 
 variable "api_cpu" {
   type    = number

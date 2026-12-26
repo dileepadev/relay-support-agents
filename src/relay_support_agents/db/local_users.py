@@ -63,11 +63,16 @@ def ensure_user(conn: psycopg.Connection, user: LoginUser) -> None:
         )
 
 
-def users(settings: LocalUserSettings) -> tuple[LoginUser, LoginUser]:
+def app_users(api_password: SecretStr, mcp_password: SecretStr) -> tuple[LoginUser, LoginUser]:
+    """The API's and the MCP server's login users, each in its group role."""
     return (
-        LoginUser("relay_api", "relay_support_agents_api", settings.local_api_db_password),
-        LoginUser("relay_mcp", "relay_support_agents_mcp", settings.local_mcp_db_password),
+        LoginUser("relay_api", "relay_support_agents_api", api_password),
+        LoginUser("relay_mcp", "relay_support_agents_mcp", mcp_password),
     )
+
+
+def users(settings: LocalUserSettings) -> tuple[LoginUser, LoginUser]:
+    return app_users(settings.local_api_db_password, settings.local_mcp_db_password)
 
 
 def create_local_users(url: str, settings: LocalUserSettings) -> None:

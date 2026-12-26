@@ -44,7 +44,7 @@ resource "aws_sns_topic_policy" "alerts" {
 }
 
 resource "aws_sns_topic_subscription" "email" {
-  count     = var.alert_email == null ? 0 : 1
+  count     = nonsensitive(var.alert_email == null) ? 0 : 1 # whether one is set isn't secret
   topic_arn = aws_sns_topic.alerts.arn
   protocol  = "email"
   endpoint  = var.alert_email

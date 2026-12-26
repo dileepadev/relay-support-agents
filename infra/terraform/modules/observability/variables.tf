@@ -29,6 +29,7 @@ variable "alert_email" {
   description = "Where alarms and budget alerts are emailed; null for none (the topic still gets them)."
   type        = string
   default     = null
+  sensitive   = true # a person's address; keeps it out of plan output on public pull requests
 }
 
 variable "budget_alerts_usd" {
