@@ -1,0 +1,25 @@
+# Settings each ablation variant changes (#58, #59; evals/variants.py). A variant not listed
+# here changes code only. Every model named here needs a zero-price entry in pricing.yaml.
+e6-router-small: # E6: a smaller model for the Router only
+  router_model: qwen3:1.7b
+e6-llama: # E6: another model family for every agent
+  router_model: llama3.2:3b
+  support_model: llama3.2:3b
+  actions_model: llama3.2:3b
+  escalation_model: llama3.2:3b
+e8-think-off: # E8: the hybrid Qwen 3 4B with thinking off ...
+  router_model: qwen3:4b
+  support_model: qwen3:4b
+  actions_model: qwen3:4b
+  escalation_model: qwen3:4b
+  ollama_reasoning:
+    qwen3:4b: none
+e8-think-on: # ... and on (Ollama has on or off for Qwen 3, not levels)
+  router_model: qwen3:4b
+  support_model: qwen3:4b
+  actions_model: qwen3:4b
+  escalation_model: qwen3:4b
+  ollama_reasoning:
+    qwen3:4b: medium
+e9-sim-llama: # E9: the user simulator from another model family
+  simulator_model: llama3.2:3b

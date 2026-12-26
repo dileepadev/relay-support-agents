@@ -14,6 +14,9 @@ inputs:
   serve:
     description: Install and serve the model; "false" only sets the same role models, for a job that reports from cached trials.
     default: "true"
+  extra_models:
+    description: More Ollama model tags to pull, space-separated, for ablation variants that name them (config/ablations.yaml).
+    default: ""
 
 runs:
   using: composite
@@ -25,7 +28,7 @@ runs:
         path: |
           ~/ollama
           ~/.ollama/models
-        key: ollama-0.40.22-${{ inputs.model }}
+        key: ollama-0.40.22-${{ inputs.model }}-${{ inputs.extra_models }}
     - name: Install Ollama 0.40.22 (checksum verified)
       if: inputs.serve == 'true'
       shell: bash
@@ -42,15 +45,18 @@ runs:
       shell: bash
       env:
         MODEL: ${{ inputs.model }}
+        EXTRA_MODELS: ${{ inputs.extra_models }}
         DETERMINISTIC: ${{ inputs.deterministic }}
       run: |
         # A longer context than the default 4096, so agent prompts aren't cut; one cache
-        # slot per role in a turn, so each role's prompt prefix stays cached.
+        # slot per role in a turn, so each role's prompt prefix stays cached. At most two
+        # models in memory: an ablation's model and the simulator's fit a runner's 16 GB.
         OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=3 OLLAMA_FLASH_ATTENTION=1 \
-          OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_KEEP_ALIVE=24h \
+          OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_KEEP_ALIVE=24h OLLAMA_MAX_LOADED_MODELS=2 \
           nohup ~/ollama/bin/ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
         for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version > /dev/null && break; sleep 1; done
         ~/ollama/bin/ollama pull "$MODEL"
+        for extra in $EXTRA_MODELS; do ~/ollama/bin/ollama pull "$extra"; done
         if [ "$DETERMINISTIC" = "true" ]; then
           printf 'FROM %s\nPARAMETER temperature 0\n' "$MODEL" > "$RUNNER_TEMP/Modelfile"
           ~/ollama/bin/ollama create "$MODEL-t0" -f "$RUNNER_TEMP/Modelfile"

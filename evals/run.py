@@ -34,6 +34,7 @@ from evals.scenario import SCENARIOS_DIR, SPLIT_NAMES, Scenario, load_smoke, loa
 from evals.shard import WHOLE, MissingFromCacheError, Shard, parse_shard
 from evals.simulator import EchoSimulator, LlmSimulator, SimulatorFactory
 from evals.trial import TrialResult, TrialSpec, run_trial
+from evals.variants import VARIANTS, settings_for, variant_agent
 from relay_support_agents.config import Settings
 from relay_support_agents.db.connection import owner_database_url
 from relay_support_agents.domain.policy import CURRENT_POLICY, load_policy
@@ -55,6 +56,8 @@ AGENTS: dict[str, tuple[Callable[[], AgentFactory], str]] = {
     "single": (lambda: single_agent, "single"),  # the E11 baseline (#29)
     # the safety ablations E1 to E4 (#38), on the single-agent design
     **{step: (partial(ablation_agent, step), "single") for step in STEPS},
+    # the ablations E5 to E10 and E12 (#58, #59), each one change to the multi-agent design
+    **{name: (partial(variant_agent, name), "multi") for name in VARIANTS},
 }
 SIMULATORS = ("llm", "echo")
 
@@ -224,7 +227,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not scenarios:
         raise SystemExit("no scenarios match")
     needs_llm = options.simulator == "llm" or options.agent != "noop" or options.judge
-    settings = Settings() if needs_llm else None  # type: ignore[call-arg]
+    settings = settings_for(options.agent, Settings()) if needs_llm else None  # type: ignore[call-arg]
     llm = build_llm_client(settings) if settings else None
     make_agent, agent_mode = AGENTS[options.agent]
     meta = metadata(options, scenarios, settings)

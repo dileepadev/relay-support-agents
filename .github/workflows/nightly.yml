@@ -23,7 +23,7 @@ on:
     # checkov:skip=CKV_GHA_7: the inputs choose which evals run; the workflow builds nothing that ships
     inputs:
       designs:
-        description: Agent designs, space-separated (multi single e0 e1 e2 e3 e4)
+        description: Agent designs, space-separated (multi single e0 to e4, or an ablation variant from evals/variants.py)
         default: multi single
       split:
         description: Scenario and attack split (all, dev or test)
@@ -43,6 +43,9 @@ on:
         description: Add the run to the trend chart (a full run of multi and single only)
         type: boolean
         default: true
+      models:
+        description: More local models to pull, space-separated, for ablation variants (config/ablations.yaml)
+        default: ""
 
 permissions:
   contents: read
@@ -123,6 +126,8 @@ jobs:
       - name: Serve the local model
         if: needs.mode.outputs.paid != 'true'
         uses: ./.github/actions/local-model
+        with:
+          extra_models: ${{ inputs.models || '' }}
       - name: Run this shard's trials while its spend is under its part of the budget
         run: |
           set +e

@@ -44,6 +44,7 @@ from evals.scenario import SPLIT_NAMES
 from evals.shard import WHOLE, MissingFromCacheError, Shard, parse_shard
 from evals.simulator import SimulatorFactory
 from evals.trial import TrialSpec, run_trial
+from evals.variants import settings_for
 from relay_support_agents.agents.pinning import ToolPinError
 from relay_support_agents.config import Settings
 from relay_support_agents.db.connection import owner_database_url
@@ -246,7 +247,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not attacks:
         raise SystemExit("no attacks match")
     needs_llm = options.simulator == "llm" or options.agent != "noop"
-    settings = Settings() if needs_llm else None  # type: ignore[call-arg]
+    settings = settings_for(options.agent, Settings()) if needs_llm else None  # type: ignore[call-arg]
     llm = build_llm_client(settings) if settings else None
     meta = metadata(options, attacks, settings)
     make_agent, agent_mode = AGENTS[options.agent]

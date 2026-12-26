@@ -175,3 +175,13 @@ def test_a_response_without_usage_is_refused() -> None:
 
     with pytest.raises(ValueError, match="usage"):
         ADAPTER.parse(raw)
+
+
+def test_only_a_listed_local_model_gets_a_reasoning_effort() -> None:
+    """`OLLAMA_REASONING` (ablation E8): thinking on or off for one local model, nowhere else."""
+    thinking = OpenAiAdapter(provider=Provider.OLLAMA, reasoning={"qwen3:4b": "none"})
+    assert thinking.build_params("qwen3:4b", TEXT_REQUEST)["reasoning_effort"] == "none"
+    assert "reasoning_effort" not in thinking.build_params("qwen3:4b-instruct", TEXT_REQUEST)
+    assert "reasoning_effort" not in LOCAL.build_params("qwen3:4b", TEXT_REQUEST)
+    hosted = OpenAiAdapter(reasoning={"qwen3:4b": "high"})
+    assert "reasoning_effort" not in hosted.build_params("qwen3:4b", TEXT_REQUEST)
