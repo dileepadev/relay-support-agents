@@ -566,22 +566,26 @@ def entry(state: TurnState) -> str:
     return "human_approval" if state.get("resume") else "intake"
 
 
+# Every node, by name; each one's code sets `next`, and `finish` ends the turn.
+NODES: dict[str, NodeFn] = {
+    "intake": intake,
+    "human_approval": human_approval,
+    "router": router_node,
+    "support": support_node,
+    "handoff": handoff_node,
+    "actions": actions_node,
+    "escalation": escalation_node,
+    "code_escalation": code_escalation_node,
+    "finish": finish,
+}
+
+
 def build_graph(
     checkpointer: BaseCheckpointSaver[Any] | None,
 ) -> CompiledStateGraph[TurnState, GraphDeps, TurnState, TurnState]:
     """The multi-agent graph. Every edge after a node is chosen by that node's code."""
     graph = StateGraph(TurnState, context_schema=GraphDeps)
-    nodes = {
-        "intake": intake,
-        "human_approval": human_approval,
-        "router": router_node,
-        "support": support_node,
-        "handoff": handoff_node,
-        "actions": actions_node,
-        "escalation": escalation_node,
-        "code_escalation": code_escalation_node,
-    }
-    for name, node in {**nodes, "finish": finish}.items():
+    for name, node in NODES.items():
         graph.add_node(name, traced(name, node))
     graph.add_conditional_edges(START, entry, {"intake": "intake",
                                                "human_approval": "human_approval"})  # fmt: skip

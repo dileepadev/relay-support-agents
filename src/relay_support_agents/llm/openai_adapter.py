@@ -9,14 +9,17 @@ parameters:
 - structured output is a strict `json_schema` response format, except on Ollama with tools,
   which refuses the two together: there the schema is an instruction in the system prompt;
 - no sampling parameters and no forced tool choice, as for Claude (design §8.4);
-- `effort` is not sent: Chat Completions only has it for reasoning models.
+- `effort` is not sent: Chat Completions only has it for reasoning models. A local model
+  listed in `reasoning` gets its `reasoning_effort` instead (`OLLAMA_REASONING`, ablation E8),
+  which turns a hybrid model's thinking on or off.
 
 An assistant turn is stored as neutral blocks (`text` and `tool_call`), so it can be sent
 back to the same provider unchanged.
 """
 
 import json
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 from openai.types.chat import ChatCompletion
@@ -54,6 +57,7 @@ class OpenAiAdapter:
     """The Chat Completions adapter, for OpenAI or a local OpenAI-compatible server."""
 
     provider: Provider = Provider.OPENAI
+    reasoning: Mapping[str, str] = field(default_factory=dict)  # Ollama model -> reasoning_effort
 
     def build_params(self, model: str, request: LlmRequest) -> JsonObject:
         """The `chat.completions.create` keyword arguments for this request."""
@@ -74,6 +78,8 @@ class OpenAiAdapter:
         }
         if request.tools:
             params["tools"] = [render_tool(tool) for tool in request.tools]
+        if self.provider is Provider.OLLAMA and model in self.reasoning:
+            params["reasoning_effort"] = self.reasoning[model]
         if schema is not None and not in_prompt:
             params["response_format"] = {
                 "type": "json_schema",

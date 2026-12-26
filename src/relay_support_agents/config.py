@@ -8,7 +8,7 @@ hardcoded default for a model ID, budget or limit. `.env.example` lists every va
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,6 +36,7 @@ NonNegativeInt = Annotated[int, Field(ge=0)]
 PositiveSeconds = Annotated[float, Field(gt=0)]
 PositiveUsd = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
 ModelId = Annotated[str, Field(min_length=1)]
+ReasoningEffort = Literal["none", "low", "medium", "high"]
 
 
 class Settings(BaseSettings):
@@ -58,6 +59,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     ollama_base_url: str = "http://localhost:11434/v1"
+    # Ollama models sent a `reasoning_effort` ("none" turns thinking off); only ablation E8.
+    ollama_reasoning: dict[str, ReasoningEffort] = {}
 
     agent_mode: AgentMode
     router_model: ModelId

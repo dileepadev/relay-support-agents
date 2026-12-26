@@ -28,7 +28,8 @@ def build_llm_client(settings: Settings) -> LlmClient:
     providers = {prices.get(models.primary).provider for models in roles.values()}
     backends = {
         provider: Backend(
-            adapter=adapter_for(provider), transport=transport_for(settings, provider)
+            adapter=adapter_for(provider, settings.ollama_reasoning),
+            transport=transport_for(settings, provider),
         )
         for provider in providers
     }
@@ -53,11 +54,11 @@ def role_models(settings: Settings) -> Mapping[Role, RoleModels]:
     return roles
 
 
-def adapter_for(provider: Provider) -> Adapter:
-    """The adapter for a provider."""
+def adapter_for(provider: Provider, reasoning: Mapping[str, str] | None = None) -> Adapter:
+    """The adapter for a provider; `reasoning` is `OLLAMA_REASONING`, for local models only."""
     if provider is Provider.ANTHROPIC:
         return AnthropicAdapter()
-    return OpenAiAdapter(provider=provider)
+    return OpenAiAdapter(provider=provider, reasoning=dict(reasoning or {}))
 
 
 def transport_for(settings: Settings, provider: Provider) -> Transport:

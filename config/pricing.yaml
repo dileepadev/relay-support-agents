@@ -53,6 +53,27 @@ models:
     cache_write_5m: "0"
     cache_write_1h: "0"
     cache_read: "0"
+  qwen3:4b: # the hybrid model, for the thinking ablation E8 (config/ablations.yaml)
+    provider: ollama
+    input: "0"
+    output: "0"
+    cache_write_5m: "0"
+    cache_write_1h: "0"
+    cache_read: "0"
+  qwen3:1.7b: # the small Router of ablation E6
+    provider: ollama
+    input: "0"
+    output: "0"
+    cache_write_5m: "0"
+    cache_write_1h: "0"
+    cache_read: "0"
+  llama3.2:3b: # another model family, for ablations E6 and E9
+    provider: ollama
+    input: "0"
+    output: "0"
+    cache_write_5m: "0"
+    cache_write_1h: "0"
+    cache_read: "0"
   qwen3:4b-instruct-t0: # the same model at temperature 0, for the PR gate
     provider: ollama
     input: "0"

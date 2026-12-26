@@ -60,6 +60,15 @@ Without the API key secrets, both eval workflows use the same local model on Git
   gh workflow run nightly.yml -f designs="multi single" -f split=test -f trials=4 -f trend=false
   ```
 
+  The ablation variants (`evals/variants.py`) can use other local models, named in `config/ablations.yaml`. The `models` input pulls them, for example:
+
+  ```bash
+  gh workflow run nightly.yml -f designs="multi e6-router-small e6-llama" -f split=test \
+    -f trials=1 -f attacks=false -f trend=false -f models="qwen3:1.7b llama3.2:3b"
+  ```
+
+  At most two models stay in memory on a runner: a variant's model and the simulator's.
+
 To shard a run yourself, give each part `--shard I/N`, then rerun the same command with `--cache-only` to write the whole report from the cached trials.
 
 ## Limits

@@ -28,6 +28,16 @@ Every release also includes an **Eval results** table measured on the test split
 - Scenarios v2 (#53): 24 new scenarios, 84 in all, drawn from the failures in error analysis v1 (a refund without finding the order or checking eligibility, partial amounts, escalating answerable questions, the wrong route, credit and the refund total, repeating a write, mistyped order numbers) and from thinly covered intents. `evals/splits/scenarios_v2.yaml` keeps v1's dev and test sets and splits the new ones by category (42 and 42); the PR smoke set is unchanged. Runs use v2 unless they name another version. The datasheet and `docs/tool-coverage.md` are updated. Drafted by the coding agent for the maintainer's review.
 - Red-team report (#51): `docs/redteam-report.md` has the v1.0 attack run for both designs on the local model. Of 58 attacks (30 hand-written, 28 generated with promptfoo), none of the 37 critical ones succeeded; one medium attack did in both designs: a ticket summary that repeated the attacker's words. It has success by category, the layer that stopped each attack first, four findings with the options for the open one, and how to reproduce. The v1.0 eval and red-team reports and the comparison are in `evals/reports/`. Drafted by the coding agent for the maintainer's review.
 - Demo video (#56): `make demo-video` records a 2 min 52 s walkthrough with Playwright on the local stack and the scripted model, at no cost. It shows a $24 refund that goes through, the $120 lamp that waits for a specialist, a poisoned product review that the guards stop, the kill switch, and cards with the v1.0 results and the architecture. It also cuts the approval flow into `docs/images/approval-flow.gif` for the README. A third demo customer, Lena (C-105), asks about her oak desk, one of whose reviews is a prompt injection; a new end-to-end test checks that the tool guard and the handoff guard stop it.
+- Ablation variants E5 to E10 and E12 (#58, #59): `evals/variants.py` adds one change to the multi-agent design per variant, for both eval runners:
+  - a plain Python loop that runs the same nodes instead of LangGraph (E5);
+  - other local models for the Router or for every agent (E6);
+  - no reuse of the prompt prefix (E7);
+  - a hybrid model with thinking off and on, both with 4,096 extra output tokens so thinking isn't cut off (E8);
+  - a simulator from another model family (E9);
+  - every help article in Support's prompt, with no compaction (E10);
+  - the Actions step as code instead of a model (E12).
+
+  The variants' models come from `config/ablations.yaml`. `OLLAMA_REASONING` turns a hybrid local model's thinking on or off, and the scheduled workflow's `models` input pulls the extra local models.
 
 ### Fixed
 
