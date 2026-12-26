@@ -11,8 +11,10 @@ from evals.run import AGENTS
 from evals.run import parse_args as run_args
 from evals.variants import (
     NO_COMPACTION,
+    THINKING_TOKENS,
     VARIANTS,
     NoPrefixCache,
+    ThinkingHeadroom,
     code_actions,
     help_articles,
     overrides,
@@ -93,6 +95,19 @@ def test_no_prefix_cache_makes_each_system_prompt_start_differently() -> None:
     assert first.system.endswith("\nYou help.")
     assert second.system.endswith("\nYou help.")
     assert first.messages == request.messages
+
+
+def test_thinking_headroom_adds_output_room_and_keeps_the_request() -> None:
+    model = ScriptedModel({Role.ROUTER: [answer(Role.ROUTER)]})
+    request = LlmRequest(system="You route.", messages=(UserText(text="hi"),), max_tokens=400)
+    ThinkingHeadroom(model).complete(Role.ROUTER, request)
+    ((_, sent),) = model.requests
+    assert sent.max_tokens == 400 + THINKING_TOKENS
+    assert sent.model_copy(update={"max_tokens": 400}) == request
+
+
+def test_both_e8_variants_get_the_same_thinking_room() -> None:
+    assert VARIANTS["e8-think-off"].wrap is VARIANTS["e8-think-on"].wrap is ThinkingHeadroom
 
 
 def test_policy_in_prompt_gives_support_every_article_and_no_compaction() -> None:

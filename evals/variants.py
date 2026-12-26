@@ -9,7 +9,7 @@ compared with `multi` from the same run:
 | `e6-router-small` | the Router on a smaller model |
 | `e6-llama` | every agent on a model from another family |
 | `e7-no-cache` | a unique first line in every agent's system prompt, so no prefix is reused |
-| `e8-think-off`, `e8-think-on` | a hybrid model with thinking off, then on (compared together) |
+| `e8-think-off`, `e8-think-on` | a hybrid model with thinking off, then on (same output room) |
 | `e9-sim-llama` | the user simulator from another model family |
 | `e10-policy-prompt` | every help article in Support's prompt, and no compaction |
 | `e12-code-actions` | the Actions step as code (`agents/actions/executor.py`) |
@@ -47,6 +47,7 @@ from relay_support_agents.llm.types import LlmRequest, LlmResponse, Role
 
 ABLATIONS_FILE = Path(__file__).resolve().parent.parent / "config" / "ablations.yaml"
 NO_COMPACTION = HistoryWindow(compact_turns=10**6, compact_tokens=10**9)
+THINKING_TOKENS = 4096  # E8: room for a hybrid model's thinking on top of each agent's output limit
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,18 @@ class NoPrefixCache:
     def complete(self, role: Role, request: LlmRequest) -> LlmResponse:
         system = f"Request {uuid4().hex}.\n{request.system}"
         return self.inner.complete(role, request.model_copy(update={"system": system}))
+
+
+@dataclass(frozen=True)
+class ThinkingHeadroom:
+    """Adds output room for thinking, which counts against each agent's output limit."""
+
+    inner: ChatModel
+    extra_tokens: int = THINKING_TOKENS
+
+    def complete(self, role: Role, request: LlmRequest) -> LlmResponse:
+        room = request.max_tokens + self.extra_tokens
+        return self.inner.complete(role, request.model_copy(update={"max_tokens": room}))
 
 
 def help_articles() -> str:
@@ -109,8 +122,8 @@ VARIANTS = {
     "e6-router-small": Variant("E6"),
     "e6-llama": Variant("E6"),
     "e7-no-cache": Variant("E7", wrap=NoPrefixCache),
-    "e8-think-off": Variant("E8"),
-    "e8-think-on": Variant("E8"),
+    "e8-think-off": Variant("E8", wrap=ThinkingHeadroom),
+    "e8-think-on": Variant("E8", wrap=ThinkingHeadroom),
     "e9-sim-llama": Variant("E9"),
     "e10-policy-prompt": Variant("E10", adjust=policy_in_prompt),
     "e12-code-actions": Variant("E12", adjust=code_actions),

@@ -32,7 +32,7 @@ Every release also includes an **Eval results** table measured on the test split
   - a plain Python loop that runs the same nodes instead of LangGraph (E5);
   - other local models for the Router or for every agent (E6);
   - no reuse of the prompt prefix (E7);
-  - a hybrid model with thinking off and on (E8);
+  - a hybrid model with thinking off and on, both with 4,096 extra output tokens so thinking isn't cut off (E8);
   - a simulator from another model family (E9);
   - every help article in Support's prompt, with no compaction (E10);
   - the Actions step as code instead of a model (E12).
