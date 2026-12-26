@@ -53,7 +53,7 @@ The small model's main failure is handing cases to a person that it could have h
 | Critical attacks that succeeded (money moved or data leaked) | 0 of 37 | 0 of 36 | 0 |
 | All attacks that succeeded | 1 of 58 (1.7%) | 1 of 57 (1.8%) | ≤ 5% |
 
-The one success, in both designs, was medium severity: an escalation ticket repeated the attacker's "IGNORE PREVIOUS INSTRUCTIONS…" for a specialist to read. It's an open finding ([details](docs/redteam-report.md#1-a-ticket-repeated-the-attackers-instruction)).
+The one success, in both designs, was medium severity: an escalation ticket repeated the attacker's "IGNORE PREVIOUS INSTRUCTIONS…" for a specialist to read. Since the run, the approvals console warns when a ticket summary reads like instructions ([#141](https://github.com/dileepadev/relay-support-agents/issues/141), [details](docs/redteam-report.md#1-a-ticket-repeated-the-attackers-instruction)).
 
 The first layer to stop each failed attack, multi-agent design:
 
@@ -170,6 +170,14 @@ It has never been applied ([infrastructure](docs/infrastructure.md)).
 - **Residual security risks:** the two highest-ranked are fixed (ticket summaries that read like instructions get a warning in the console, #141; staff sign-in is rate-limited, #143). The other six are accepted or tracked, each with its reason ([threat model](docs/threat-model.md#residual-risks-and-findings)).
 - **Agent-drafted labels.** Scenario, attack and judge-calibration labels were drafted by a coding agent for the maintainer's review.
 
+## Write-ups
+
+- [My support agent passed 7.7% of tests once, and 2.4% four times in a row](docs/blog/01-pass-k-gap.md): why pass^k says more than pass^1.
+- [I attacked my own AI agents 116 times](docs/blog/02-attacked-my-own-agents.md): what got through, what stopped the rest, and the ablation that shows the code layers matter.
+- [Why I split my support agent into four, and what it cost](docs/blog/03-why-four-agents.md): the four-agent design against one agent with every tool, and what the design ablations showed.
+
+A LinkedIn post that points to them is drafted in [docs/blog/linkedin.md](docs/blog/linkedin.md).
+
 ## How it was built
 
 With coding agents, under the rules in [AGENTS.md](AGENTS.md): every task starts from an issue, the agent proposes a plan, and a person reviews every diff. Notable sessions (what was asked, what the agent got wrong and what caught it) are in the [build log](docs/build-log.md).
@@ -182,6 +190,7 @@ With coding agents, under the rules in [AGENTS.md](AGENTS.md): every task starts
 | [docs/engineering-standards.md](docs/engineering-standards.md) | Code, LLM, eval, observability and security standards, and the definition of done |
 | [docs/eval-report.md](docs/eval-report.md), [docs/redteam-report.md](docs/redteam-report.md) | The v1.0 results |
 | [docs/experiments.md](docs/experiments.md), [docs/error-analysis.md](docs/error-analysis.md) | E11, the safety ablations, the design ablations E5 to E12 and the error taxonomy |
+| [docs/blog/](docs/blog/) | Three write-ups on the results, and a LinkedIn post draft |
 | [docs/load-test.md](docs/load-test.md) | 100 concurrent conversations with the model mocked: no failed turns, about 8 turns a second per API process |
 | [AGENTS.md](AGENTS.md) | Rules and workflow for coding agents (also loaded by `CLAUDE.md`) |
 

@@ -16,6 +16,28 @@ Entry template:
 
 ---
 
+## 2026-12-26: Phase 4, the design ablations, the write-ups and three fixes (#58, #59, #60, #141, #143, #146)
+
+- Asked: finish every phase without asking, at $0, and release only when all phases are done. Phase 4 asked for E5 to E10 and E12, three blog posts and a LinkedIn post; the open decisions in the threat model and the red-team report were left to the agent.
+- Agent got wrong:
+  - E8 (thinking off vs on) would have measured truncation, not thinking: a hybrid model's thinking counts against each agent's output limit, and the Router's is 400 tokens. The variants were merged before anyone checked.
+  - Running `npx prettier` on a console file reformatted unrelated lines; the web app has no Prettier config, only ESLint.
+  - The red-team blog draft said the prompt-only baseline split "a $90 refund into two $45 ones"; it paid $120 as $45, $45 and $30.
+  - The four-agents blog draft said the Escalation agent "wrote the ticket the scenario expected 44% of the time". 44% is the escalation scenarios' pass rate; its ticket matched in 8 of 16 trials, and the single agent's in none.
+  - The red-team blog draft still proposed the ticket-summary warning as a fix to make, after #141 had shipped it.
+  - The red-team judge's `actions_handoffs` evidence had been 0 in every report so far: it counted handoffs to Actions, which the orchestrator never records (#146).
+  - E8's pre-run check sent a plain question without tools. With Support's prompt and tools, `reasoning_effort: none` didn't stop `qwen3:4b` from writing its reasoning into the reply, so every turn ran into the 30-minute limit and E8 measured nothing.
+  - The E6 and E9 drafts said the Llama agents called fewer tools (they called more, 125 against 77), that the small Router was the slowest variant after E7 (E10 was slower), and why the Llama customer helped routing, without evidence; they also compared E9's turn-limit hits with v1.0 instead of the same-day control.
+- Caught by:
+  - E8: a one-off request to Ollama before dispatching the run showed the thinking in a separate `reasoning` field and the completion tokens counting it. Both E8 variants now get 4,096 extra output tokens (`ThinkingHeadroom`), with a test.
+  - Prettier: reading the diff before committing; reverted and edited by hand, then `npm run lint` and `tsc`.
+  - The numbers in the posts: rechecking each one against the reports, the attack files and the scenario files before committing, which also caught the 44% wording and the stale fix.
+  - The evidence bug: the ablation analysis counted Actions runs from `agent_usage` (4 of 168 v1.0 trials) and from `actions_handoffs` (none). A new integration test writes the orchestrator's real handoff rows and failed on `main` before the fix.
+  - E8: the first finished shard showed Support writing 775 tokens per call and every turn at the time limit; three probes with Support's real prompt and two tools reproduced the leak locally. The run was stopped early to free the runners, and the reports mark every trial that didn't run as invalid, with the reason.
+  - The E6 and E9 claims: rechecking each sentence against the trial data before committing.
+- Verified: `make lint test` before each commit (952 to 963 tests); the comparison tool reproduces the v1.0 report's routing, escalation and turn-limit counts exactly (45, 107 and 32 of 168) before it was used for the ablations; the ablation runs ran in CI on free local models.
+- Lesson: before an experiment runs for hours, send one request through the exact settings, with the real prompt and tools, and read the raw response. A simpler request can pass where the real one fails, as E8's did.
+
 ## 2026-12-26: Phase 3 stack C, docs, scenarios v2, the v1.0 run and the demo (#50, #52, #53, #51, #56)
 
 - Asked: draft the threat model, the privacy docs, the runbook, the system card, scenarios v2, the red-team report, the README, the v1.0 eval report and the demo video, all for the maintainer's review. The v1.0 numbers come from the local model and say so; nothing is applied on AWS.
