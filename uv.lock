@@ -1369,6 +1369,7 @@ source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "anthropic" },
+    { name = "cryptography" },
     { name = "faker" },
     { name = "fastapi" },
     { name = "jsonschema" },
@@ -1382,7 +1383,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "pyyaml" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
@@ -1404,6 +1405,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
     { name = "anthropic", specifier = ">=2.24.0" },
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "faker", specifier = ">=40.83.0" },
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "jsonschema", specifier = ">=4.26.0" },
@@ -1417,7 +1419,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
-    { name = "pyjwt", specifier = ">=2.15.1" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
     { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.58.0" },

@@ -51,7 +51,7 @@ Relay Support Agents is safety-first and evaluation-driven: authorization and po
    git commit -m "feat(handoff): Add the ActionRequest handoff guard (refs #26)"
    ```
 
-   To try the MCP server by hand, run it against the seeded store and call it with the [MCP Inspector](https://github.com/modelcontextprotocol/inspector), using a 5-minute dev token (`MCP_TOKEN_SIGNING_KEY` must be set):
+   To try the MCP server by hand, run it against the seeded store and call it with the [MCP Inspector](https://github.com/modelcontextprotocol/inspector), using a 5-minute dev token (`MCP_TOKEN_PRIVATE_KEY` and `MCP_TOKEN_PUBLIC_KEY` must be set; `make token-keys >> .env` adds a new pair):
 
    ```bash
    make seed

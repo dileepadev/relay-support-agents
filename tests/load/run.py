@@ -27,6 +27,8 @@ from typing import Any
 
 import psycopg
 
+from relay_support_agents.mcp_server.keys import generate_key_pair
+
 logger = logging.getLogger("load-test")
 
 HERE = Path(__file__).parent
@@ -95,12 +97,15 @@ def server_env(database_url: str, extra: Mapping[str, str]) -> dict[str, str]:
 
 @contextmanager
 def servers(keys: Mapping[str, str]) -> Iterator[dict[str, subprocess.Popen[bytes]]]:
-    """The MCP server and the API, started from this interpreter; stopped on exit."""
-    mcp_env = server_env(required("LOAD_MCP_DATABASE_URL"), keys)
+    """The MCP server and the API, started from this interpreter; stopped on exit. The MCP
+    server gets only the public token key, as in AWS (#155)."""
+    public = {"MCP_TOKEN_PUBLIC_KEY": keys["MCP_TOKEN_PUBLIC_KEY"]}
+    mcp_env = server_env(required("LOAD_MCP_DATABASE_URL"), public)
     api_env = server_env(
         required("LOAD_API_DATABASE_URL"),
         {
-            **keys,
+            "MCP_TOKEN_PRIVATE_KEY": keys["MCP_TOKEN_PRIVATE_KEY"],
+            "API_SESSION_KEY": keys["API_SESSION_KEY"],
             "API_URL": API_URL,
             "API_SESSION_MINUTES": "60",
             "STAFF_ACCOUNTS": "{}",
@@ -239,8 +244,10 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     vus, duration = os.environ.get("VUS", "100"), os.environ.get("DURATION", "2m")
     RESULTS.mkdir(exist_ok=True)
+    private_key, public_key = generate_key_pair()
     keys = {
-        "MCP_TOKEN_SIGNING_KEY": secrets.token_hex(32),
+        "MCP_TOKEN_PRIVATE_KEY": private_key,
+        "MCP_TOKEN_PUBLIC_KEY": public_key,
         "API_SESSION_KEY": secrets.token_hex(32),
     }
     samples, stop = Samples(), threading.Event()

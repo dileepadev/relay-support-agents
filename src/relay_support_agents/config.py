@@ -51,7 +51,10 @@ class Settings(BaseSettings):
 
     database_url: PostgresDsn
     mcp_url: str
-    mcp_token_signing_key: SecretStr | None = None
+    # ES256 (#155): the agent API signs with the private key, the MCP server checks with the
+    # public key; each process gets only its own (`make token-keys` makes a pair).
+    mcp_token_private_key: SecretStr | None = None
+    mcp_token_public_key: str | None = None
     mcp_rate_limit_per_minute: PositiveInt
     mcp_allowed_origins: tuple[str, ...] = ()
     # Host names the MCP server answers to besides localhost: its internal name in ECS.

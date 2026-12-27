@@ -25,3 +25,8 @@ output "execution_role_arn" {
 output "task_role_arn" {
   value = aws_iam_role.task.arn
 }
+
+output "secret_names" {
+  description = "The environment variables the task reads from Secrets Manager."
+  value       = sort(keys(var.secrets))
+}

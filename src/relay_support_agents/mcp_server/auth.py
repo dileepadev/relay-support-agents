@@ -1,12 +1,13 @@
 """MCP request identity: verify the per-agent token, then check the scope on every call.
 
-The agent API mints a short-lived JWT per agent (design §8.3): HS256, audience
-`relay-support-agents-mcp`, a lifetime of at most 5 minutes, and the claims `customer_id`,
-`conversation_id`, `agent`, `scopes` and `jti`. The MCP server verifies it on every request
-and derives the customer from it; no tool takes a customer ID (R11). The conversation comes
-from the token for the same reason: the model can never choose it (approvals and tickets,
-#16). The verified identity is available to tool code through `current_identity()` for the
-duration of one request only.
+The agent API mints a short-lived JWT per agent (design §8.3): ES256, signed with the agent
+API's private key and checked here with the public key only, so this server can't mint one
+(#155); audience `relay-support-agents-mcp`, a lifetime of at most 5 minutes, and the claims
+`customer_id`, `conversation_id`, `agent`, `scopes` and `jti`. The MCP server verifies it on
+every request and derives the customer from it; no tool takes a customer ID (R11). The
+conversation comes from the token for the same reason: the model can never choose it
+(approvals and tickets, #16). The verified identity is available to tool code through
+`current_identity()` for the duration of one request only.
 
 SECURITY-SENSITIVE (AGENTS.md, CODEOWNERS): a change here needs a line-by-line human review.
 """
@@ -21,12 +22,12 @@ from types import MappingProxyType
 from typing import Any
 
 import jwt
-from pydantic import SecretStr
+
+from relay_support_agents.mcp_server.keys import load_public_key
 
 AUDIENCE = "relay-support-agents-mcp"
-ALGORITHM = "HS256"
+ALGORITHM = "ES256"  # the only one accepted: never HS256 or `none`
 MAX_LIFETIME = timedelta(minutes=5)
-MIN_KEY_BYTES = 32
 CUSTOMER_ID_PREFIX = "C-"
 CONVERSATION_ID_PREFIX = "CV-"
 REQUIRED_CLAIMS = ("exp", "iat", "aud", "jti", "customer_id", "conversation_id", "agent", "scopes")
@@ -105,19 +106,17 @@ class Identity:
 
 
 class TokenVerifier:
-    """Verifies per-agent tokens with the shared signing key."""
+    """Verifies per-agent tokens with the agent API's public key (`MCP_TOKEN_PUBLIC_KEY`)."""
 
-    def __init__(self, signing_key: SecretStr) -> None:
-        if len(signing_key.get_secret_value().encode("utf-8")) < MIN_KEY_BYTES:
-            raise ValueError(f"the signing key must be at least {MIN_KEY_BYTES} bytes")
-        self._key = signing_key
+    def __init__(self, public_key: str) -> None:
+        self._key = load_public_key(public_key)
 
     def verify(self, token: str, now: datetime) -> Identity:
         """The identity in `token`, or `UnauthenticatedError`. Never trusts unverified claims."""
         try:
             claims: dict[str, Any] = jwt.decode(
                 token,
-                self._key.get_secret_value(),
+                self._key,
                 algorithms=[ALGORITHM],
                 audience=AUDIENCE,
                 # Times are checked against the caller's `now` in `check_lifetime`, not the clock.

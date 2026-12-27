@@ -45,7 +45,6 @@ concurrency:
 
 env:
   MIGRATION_DATABASE_URL: postgresql://relay_support_agents:ci-only-password@localhost:5432/relay_support_agents
-  MCP_TOKEN_SIGNING_KEY: ci-only-eval-signing-key-not-a-secret-0123456789
   LLM_MODE: cached
   LLM_RECORDINGS_DIR: evals/.llm-cache
   SMOKE_DIR: evals/reports/smoke

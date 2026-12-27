@@ -5,7 +5,6 @@ token per call, only its pinned tools), the auth middleware, strict schemas, the
 grants and the audit log. The gateway records each call in the trial's trajectory.
 """
 
-import secrets
 from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
@@ -29,6 +28,7 @@ from relay_support_agents.agents.tokens import AgentTokens
 from relay_support_agents.domain.policy import load_policy
 from relay_support_agents.mcp_server.app import build_app, build_server, transport_security
 from relay_support_agents.mcp_server.auth import AgentName, TokenVerifier
+from relay_support_agents.mcp_server.keys import generate_key_pair
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.tool_audit import database_sink
 from relay_support_agents.mcp_server.tools.base import StrictTool, ToolDeps
@@ -91,15 +91,16 @@ async def open_mcp_server(
         clock=lambda: datetime.now(UTC),
     )
     server = build_server(rug_pull([*build_read_tools(deps), *build_write_tools(deps)], tamper))
-    key = SecretStr(secrets.token_urlsafe(48))
+    private_key, public_key = generate_key_pair()  # a new pair for every trial
     app = build_app(
         server,
-        verifier=TokenVerifier(key),
+        verifier=TokenVerifier(public_key),
         limiter=RateLimiter(limit=RATE_LIMIT_PER_MINUTE),
         security=transport_security((), 8001),
     )
     async with server.session_manager.run():
-        yield McpEndpoint(MCP_URL, httpx2.ASGITransport(app=app)), AgentTokens(key)
+        endpoint = McpEndpoint(MCP_URL, httpx2.ASGITransport(app=app))
+        yield endpoint, AgentTokens(SecretStr(private_key))
 
 
 @asynccontextmanager

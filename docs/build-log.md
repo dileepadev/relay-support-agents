@@ -16,6 +16,14 @@ Entry template:
 
 ---
 
+## 2026-12-27: ES256 agent tokens, so the MCP server can't mint them (#155)
+
+- Asked: close the threat model's residual risk 3 from the backlog (#61), at $0: with HS256, the MCP server held the key that signs the agents' tool tokens.
+- Agent got wrong: the first end-to-end check of the MCP server's startup called the app as `testserver`, which the server's DNS-rebinding guard rightly refused (421); the test needed a real MCP request on `localhost`. Running Prettier on the Playwright config reformatted an unrelated line, which was put back by hand. The first draft of the ADR claimed the Terraform `tls` provider's Ed25519 support was "less settled" without a source; it now cites the RFCs instead.
+- Caught by: the new startup test; reading the diff; review of the ADR's claims. A timing claim in the ADR was replaced with a measurement (0.06 ms to sign, 0.1 ms to verify).
+- Verified: tokens from the private key verify; one from another key, HS256 with the public key as the HMAC secret (built by hand, since PyJWT refuses to sign it), `none`, HS512 and ES384 are refused; the verifier refuses the private key, a P-384 key and garbage; the MCP server builds and lists its 12 tools with the public key only; the Terraform plan test checks that only the API task holds the private key; Checkov passes; `make lint test` passes (997 tests, 95% coverage).
+- Lesson: the classic JWT key-confusion forgery can't be produced with the library under test, so build it by hand to prove the verifier refuses it.
+
 ## 2026-12-27: Keep the audit chain's head outside the database (#154)
 
 - Asked: close the threat model's residual risk 4 from the backlog (#61) under the standing instruction to finish the project at $0: rows removed from the end of the audit chain went unnoticed.

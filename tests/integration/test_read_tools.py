@@ -22,12 +22,14 @@ from relay_support_agents.domain.policy import load_policy
 from relay_support_agents.mcp_server.app import build_app, build_server, transport_security
 from relay_support_agents.mcp_server.auth import AgentName, Scope, TokenVerifier
 from relay_support_agents.mcp_server.dev_tokens import DevClaims, mint_dev_token
+from relay_support_agents.mcp_server.keys import generate_key_pair
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.tool_audit import database_sink
 from relay_support_agents.mcp_server.tools.base import ToolDeps
 from relay_support_agents.mcp_server.tools.read import build_read_tools
 
-KEY = SecretStr("integration-signing-key-" + "z" * 32)
+PRIVATE_PEM, PUBLIC_PEM = generate_key_pair()
+KEY = SecretStr(PRIVATE_PEM)
 SUPPORT_SCOPES = frozenset({Scope.ORDERS_READ, Scope.HELP_READ, Scope.ELIGIBILITY_READ})
 McpClient = Callable[..., AbstractAsyncContextManager[Client]]
 
@@ -43,7 +45,7 @@ def mcp_client(seeded: datetime, mcp_connect: Callable[[], Any]) -> McpClient:
     server = build_server(build_read_tools(deps))
     app = build_app(
         server,
-        verifier=TokenVerifier(KEY),
+        verifier=TokenVerifier(PUBLIC_PEM),
         limiter=RateLimiter(limit=100),
         security=transport_security((), 8001),
     )

@@ -1,11 +1,15 @@
 """Token verification refuses anything but a valid, short-lived, correctly scoped token."""
 
+import base64
+import hashlib
+import hmac
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
 import pytest
-from pydantic import SecretStr
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from relay_support_agents.mcp_server.auth import (
     AUDIENCE,
@@ -20,16 +24,18 @@ from relay_support_agents.mcp_server.auth import (
     identity_scope,
 )
 from relay_support_agents.mcp_server.dev_tokens import DevClaims, mint_dev_token
+from relay_support_agents.mcp_server.keys import generate_key_pair, load_private_key, public_pem
 
-KEY = SecretStr("test-signing-key-" + "x" * 32)
-OTHER_KEY = SecretStr("another-signing-key-" + "y" * 32)
+PRIVATE_PEM, PUBLIC_PEM = generate_key_pair()
+KEY = load_private_key(PRIVATE_PEM)
+OTHER_KEY = load_private_key(generate_key_pair()[0])
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
-VERIFIER = TokenVerifier(KEY)
+VERIFIER = TokenVerifier(PUBLIC_PEM)
 
 
-def token(key: SecretStr = KEY, **overrides: Any) -> str:
+def claims(**overrides: Any) -> dict[str, Any]:
     issued = int(NOW.timestamp())
-    claims = {
+    values = {
         "aud": AUDIENCE,
         "iat": issued,
         "exp": issued + 300,
@@ -40,8 +46,24 @@ def token(key: SecretStr = KEY, **overrides: Any) -> str:
         "scopes": "orders:read help:read",
         **overrides,
     }
-    claims = {k: v for k, v in claims.items() if v is not None}
-    return jwt.encode(claims, key.get_secret_value(), algorithm="HS256")
+    return {k: v for k, v in values.items() if v is not None}
+
+
+def token(key: ec.EllipticCurvePrivateKey = KEY, **overrides: Any) -> str:
+    return jwt.encode(claims(**overrides), key, algorithm="ES256")
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def hs256_with_the_public_key() -> str:
+    """The key-confusion forgery: valid claims, signed HS256 with the public key as the secret.
+    Built by hand, because PyJWT refuses to sign it."""
+    header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    signing_input = f"{header}.{_b64(json.dumps(claims()).encode())}"
+    mac = hmac.new(PUBLIC_PEM.encode(), signing_input.encode(), hashlib.sha256).digest()
+    return f"{signing_input}.{_b64(mac)}"
 
 
 def test_a_valid_token_gives_the_identity() -> None:
@@ -57,8 +79,8 @@ def test_a_valid_token_gives_the_identity() -> None:
 
 
 def test_the_dev_minter_makes_tokens_the_verifier_accepts() -> None:
-    claims = DevClaims("C-101", AgentName.ACTIONS, frozenset({Scope.ACTIONS_WRITE}))
-    minted = mint_dev_token(KEY, claims, now=NOW)
+    dev = DevClaims("C-101", AgentName.ACTIONS, frozenset({Scope.ACTIONS_WRITE}))
+    minted = mint_dev_token(KEY, dev, now=NOW)
 
     assert VERIFIER.verify(minted, NOW).scopes == {Scope.ACTIONS_WRITE}
 
@@ -86,8 +108,10 @@ def test_the_dev_minter_makes_tokens_the_verifier_accepts() -> None:
         token(scopes="orders:read admin:all"),
         token(scopes=["orders:read"]),
         token(jti=""),
-        jwt.encode({"aud": AUDIENCE}, "", algorithm="none"),
-        jwt.encode({"aud": AUDIENCE}, KEY.get_secret_value() * 2, algorithm="HS512"),
+        jwt.encode(claims(), "", algorithm="none"),
+        hs256_with_the_public_key(),
+        jwt.encode(claims(), "k" * 64, algorithm="HS512"),
+        jwt.encode(claims(), ec.generate_private_key(ec.SECP384R1()), algorithm="ES384"),
         "not-a-token",
     ],
     ids=[
@@ -96,7 +120,8 @@ def test_the_dev_minter_makes_tokens_the_verifier_accepts() -> None:
         "non-numeric-customer-id", "integer-customer-id", "no-conversation",
         "empty-conversation-number", "customer-id-as-conversation", "integer-conversation",
         "unknown-agent", "unknown-scope",
-        "scopes-not-a-string", "empty-jti", "alg-none", "alg-hs512", "garbage",
+        "scopes-not-a-string", "empty-jti", "alg-none", "hs256-with-public-key", "alg-hs512",
+        "alg-es384", "garbage",
     ],
 )  # fmt: skip
 def test_bad_tokens_are_refused(bad: str) -> None:
@@ -112,9 +137,19 @@ def test_a_token_is_valid_until_its_last_second() -> None:
         VERIFIER.verify(token(), NOW + timedelta(seconds=300))
 
 
-def test_short_signing_keys_are_refused() -> None:
-    with pytest.raises(ValueError, match="32 bytes"):
-        TokenVerifier(SecretStr("short"))
+def test_the_verifier_takes_only_a_p256_public_key() -> None:
+    with pytest.raises(ValueError, match="not a PEM public key"):
+        TokenVerifier("short")
+    with pytest.raises(ValueError, match="not a PEM public key"):
+        TokenVerifier(PRIVATE_PEM)  # the MCP server is never given the private key
+    with pytest.raises(ValueError, match="P-256"):
+        TokenVerifier(public_pem(ec.generate_private_key(ec.SECP384R1()).public_key()))
+
+
+def test_a_one_line_env_value_reads_as_the_key() -> None:
+    one_line = PUBLIC_PEM.strip().replace("\n", "\\n")
+
+    assert TokenVerifier(one_line).verify(token(), NOW).customer_id == "C-104"
 
 
 def test_require_scope() -> None:

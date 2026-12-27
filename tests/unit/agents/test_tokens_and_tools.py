@@ -19,7 +19,7 @@ from relay_support_agents.agents.pinning import (
 from relay_support_agents.agents.tokens import AgentTokens
 from relay_support_agents.agents.tool_access import AGENT_TOOLS
 from relay_support_agents.mcp_server.auth import AGENT_SCOPES, AgentName, Scope, TokenVerifier
-from tests.unit.agents.conftest import KEY, all_tools
+from tests.unit.agents.conftest import KEY, PUBLIC_PEM, all_tools
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 
@@ -27,7 +27,7 @@ NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 @pytest.mark.parametrize("agent", list(AgentName))
 def test_each_agent_token_carries_exactly_its_scopes(agent: AgentName) -> None:
     token = AgentTokens(KEY, clock=lambda: NOW).mint(agent, "C-101", "CV-7")
-    identity = TokenVerifier(KEY).verify(token, now=NOW)
+    identity = TokenVerifier(PUBLIC_PEM).verify(token, now=NOW)
     assert identity.agent is agent
     assert identity.scopes == AGENT_SCOPES[agent]
     assert (identity.customer_id, identity.conversation_id) == ("C-101", "CV-7")

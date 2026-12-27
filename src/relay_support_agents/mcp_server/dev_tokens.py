@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
+from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -23,14 +24,15 @@ from relay_support_agents.mcp_server.auth import (
     AgentName,
     Scope,
 )
+from relay_support_agents.mcp_server.keys import load_private_key
 
 
 class SigningKeySettings(BaseSettings):
-    """Only the signing key, so minting a dev token needs no other settings."""
+    """Only the private key, so minting a dev token needs no other settings."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", frozen=True)
 
-    mcp_token_signing_key: SecretStr | None = None
+    mcp_token_private_key: SecretStr | None = None
 
 
 @dataclass(frozen=True)
@@ -44,9 +46,14 @@ class DevClaims:
 
 
 def mint_dev_token(
-    signing_key: SecretStr, claims: DevClaims, *, now: datetime, lifetime: timedelta = MAX_LIFETIME
+    private_key: SecretStr | ec.EllipticCurvePrivateKey,
+    claims: DevClaims,
+    *,
+    now: datetime,
+    lifetime: timedelta = MAX_LIFETIME,
 ) -> str:
-    """A signed token with the claims the MCP server expects."""
+    """A token with the claims the MCP server expects, signed with the agent API's private key
+    (PEM text, or a key loaded once with `load_private_key`)."""
     issued = int(now.timestamp())
     payload = {
         "aud": AUDIENCE,
@@ -58,7 +65,9 @@ def mint_dev_token(
         "agent": claims.agent.value,
         "scopes": " ".join(sorted(scope.value for scope in claims.scopes)),
     }
-    return jwt.encode(payload, signing_key.get_secret_value(), algorithm=ALGORITHM)
+    if isinstance(private_key, SecretStr):
+        private_key = load_private_key(private_key.get_secret_value())
+    return jwt.encode(payload, private_key, algorithm=ALGORITHM)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -68,9 +77,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("agent", choices=[agent.value for agent in AgentName])
     parser.add_argument("--conversation", default="CV-1", help='Default "CV-1".')
     args = parser.parse_args(argv)
-    key = SigningKeySettings().mcp_token_signing_key
+    key = SigningKeySettings().mcp_token_private_key
     if key is None:
-        raise SystemExit("MCP_TOKEN_SIGNING_KEY is not set")
+        raise SystemExit("MCP_TOKEN_PRIVATE_KEY is not set (`make token-keys` makes a pair)")
     agent = AgentName(args.agent)
     claims = DevClaims(args.customer_id, agent, AGENT_SCOPES[agent], args.conversation)
     sys.stdout.write(mint_dev_token(key, claims, now=datetime.now(UTC)) + "\n")
