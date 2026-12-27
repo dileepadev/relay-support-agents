@@ -12,7 +12,9 @@ from relay_support_agents.domain.audit import (
     ActorType,
     AuditEntry,
     AuditRow,
+    Head,
     canonical_json,
+    check_head,
     compute_row_hash,
     hash_args,
     verify_chain,
@@ -159,3 +161,64 @@ def test_canonical_json_refuses_unknown_types() -> None:
     )
     with pytest.raises(TypeError):
         canonical_json({"x": object()})
+
+
+def head_of(row: AuditRow) -> Head:
+    return Head(row.id, row.row_hash)
+
+
+def test_a_head_reads_back_as_it_is_written() -> None:
+    recorded = head_of(chain(3)[-1])
+
+    assert Head.parse(str(recorded)) == recorded
+    assert Head.parse(f" {recorded}\n") == recorded
+
+
+@pytest.mark.parametrize(
+    "text", ["", "3", "0:" + "a" * 64, "3:" + "a" * 63, "3:" + "A" * 64, "3:" + "g" * 64, "-3:x"]
+)
+def test_a_malformed_head_is_refused(text: str) -> None:
+    with pytest.raises(ValueError, match="row_id"):
+        Head.parse(text)
+
+
+def test_a_chain_still_reaches_its_recorded_head() -> None:
+    rows = chain(5)
+
+    assert check_head(rows, None, head_of(rows[2])) is None
+    assert check_head(rows, None, head_of(rows[-1])) is None
+
+
+def test_rows_removed_from_the_end_name_the_recorded_head() -> None:
+    rows = chain(5)
+
+    assert verify_chain(rows[:3]).ok  # the chain alone can't tell
+    assert check_head(rows[:3], None, head_of(rows[-1])) == "row 5, the recorded head, is missing"
+
+
+def test_a_rewritten_head_row_is_detected() -> None:
+    rows = chain(5)
+    recorded = Head(5, hashlib.sha256(b"another row").hexdigest())
+
+    assert check_head(rows, None, recorded) == "row 5's hash doesn't match the recorded head"
+
+
+def test_a_head_that_retention_pruned_still_verifies() -> None:
+    rows = chain(5)
+    anchor = head_of(rows[2])  # rows 1 to 3 were pruned
+
+    assert check_head(rows[3:], anchor, head_of(rows[0])) is None
+    assert check_head(rows[3:], anchor, head_of(rows[2])) is None  # the anchor keeps its hash
+
+
+def test_a_pruned_head_must_match_the_anchor_it_became() -> None:
+    rows = chain(5)
+    recorded = Head(3, hashlib.sha256(b"another row").hexdigest())
+
+    assert check_head(rows[3:], head_of(rows[2]), recorded) is not None
+
+
+def test_a_head_past_the_anchor_isnt_counted_as_pruned() -> None:
+    rows = chain(5)
+
+    assert check_head(rows[3:4], head_of(rows[2]), head_of(rows[-1])) is not None

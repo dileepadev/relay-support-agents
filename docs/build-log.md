@@ -16,6 +16,14 @@ Entry template:
 
 ---
 
+## 2026-12-27: Keep the audit chain's head outside the database (#154)
+
+- Asked: close the threat model's residual risk 4 from the backlog (#61) under the standing instruction to finish the project at $0: rows removed from the end of the audit chain went unnoticed.
+- Agent got wrong: the first plan logged the head as a plain attribute, but the log redaction masks any run of 40 or more token characters, so the 64-digit hash would have reached CloudWatch as `[SECRET]` and the logged head would have been useless. Ruff also refused the first version of the exception (too many returns in `redact_value`).
+- Caught by: reading the redaction patterns before writing the log line; a test that runs `make retention`, reads its JSON log and feeds the logged head to `make verify-audit`; `make lint`.
+- Verified: deleting the newest rows passes the chain check alone and fails with the recorded head, naming the row; a head that retention pruned later, an intact chain and a head that is the anchor itself still verify; only a value in the exact `[row_id]:[64 hex digits]` form survives redaction, and only under its two keys. `make lint test` passes (1,012 tests, 94% coverage).
+- Lesson: when adding a log line meant to be read back, check what the log pipeline does to it end to end. Gap left on purpose: someone with the owner's credentials could move the anchor to pass a deleted head off as pruned; the daily `audit_anchor` next to `audit_rows_pruned` shows it, and the threat model says so.
+
 ## 2026-12-27: The approval stream misses an early decision (#151)
 
 - Asked: keep working until everything is done, with no new release until the maintainer says so.

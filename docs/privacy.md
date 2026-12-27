@@ -95,7 +95,7 @@ The API's database role still can't edit customers or addresses itself. The dele
 | Data | Kept for | Then |
 | --- | --- | --- |
 | Conversation transcripts | 30 days from the conversation's start | Deleted from the checkpoints; the conversation is closed and records when (`transcript_deleted_at`) |
-| Audit log | 1 year | Older rows are deleted. The hash of the last deleted row is kept in `audit_anchor`, and verification starts from it, so `make verify-audit` still passes. The newest row is never deleted. |
+| Audit log | 1 year | Older rows are deleted. The hash of the last deleted row is kept in `audit_anchor`, and verification starts from it, so `make verify-audit` still passes. The newest row is never deleted. Each run also logs the chain's newest row and its anchor (`audit_head`, `audit_anchor`, as `[row_id]:[row_hash]`), so rows removed from the end show later (#154). |
 
 Run the job once a day as the owner role (`MIGRATION_DATABASE_URL`), because the app roles can't delete audit rows:
 
@@ -109,5 +109,6 @@ It is safe to run again at any time. Locally you run it yourself; in AWS a sched
 
 ```bash
 make verify-audit          # the audit chain, from its anchor
+make verify-audit HEAD=[row_id]:[row_hash]   # and that it still reaches a logged head
 uv run pytest tests/integration/test_privacy.py   # needs TEST_DATABASE_URL
 ```

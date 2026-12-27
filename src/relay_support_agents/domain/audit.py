@@ -6,9 +6,10 @@ every other column. Arguments are stored only as a hash. Appends take a transact
 advisory lock, so concurrent writers queue up instead of forking the chain. The app roles
 can only INSERT and SELECT `audit_log` (migration 0002).
 
-Limitation: a chain proves that no row was changed, inserted or removed before the last
-row. Removing rows from the end is detectable only against a copy of the last hash kept
-elsewhere (for example in the logs that `append` writes).
+A chain alone proves that no row was changed, inserted or removed before its last row; it
+can't show rows removed from the end. So a head (the newest row's ID and hash) is kept outside
+the database: the daily retention job logs it (#154), and `verify_stored` with a recorded head
+fails if that row is gone or its hash changed, unless retention pruned it.
 
 Retention (#46): `prune_before` deletes rows older than a cutoff, as the owner role, and keeps
 the last pruned row's hash in `audit_anchor`; verification then starts from that hash instead
@@ -19,7 +20,8 @@ SECURITY-SENSITIVE (AGENTS.md, CODEOWNERS): a change here needs a line-by-line h
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -31,6 +33,7 @@ import psycopg
 GENESIS_HASH = "0" * 64
 # Any fixed 64-bit key: every writer of the audit chain takes this lock before appending.
 APPEND_LOCK_KEY = 0x5245_4C41_5941_5544  # "RELAYAUD"
+HEAD_FORMAT = re.compile(r"(?P<row_id>[1-9][0-9]*):(?P<row_hash>[0-9a-f]{64})")
 
 
 class ActorType(StrEnum):
@@ -63,6 +66,25 @@ class AuditRow:
     entry: AuditEntry
     prev_hash: str
     row_hash: str
+
+
+@dataclass(frozen=True)
+class Head:
+    """A position in the chain: a row's ID and hash, written `[row_id]:[row_hash]`."""
+
+    row_id: int
+    row_hash: str
+
+    @classmethod
+    def parse(cls, text: str) -> "Head":
+        """A head as the retention job logs it (`audit_head`)."""
+        match = HEAD_FORMAT.fullmatch(text.strip())
+        if match is None:
+            raise ValueError("a head is [row_id]:[row_hash], the hash as 64 lowercase hex digits")
+        return cls(int(match["row_id"]), match["row_hash"])
+
+    def __str__(self) -> str:
+        return f"{self.row_id}:{self.row_hash}"
 
 
 @dataclass(frozen=True)
@@ -141,6 +163,22 @@ def verify_chain(rows: Iterable[AuditRow], start: str = GENESIS_HASH) -> ChainCh
     return ChainCheck(checked, None, None)
 
 
+def check_head(rows: Sequence[AuditRow], anchor: Head | None, recorded: Head) -> str | None:
+    """Why the chain no longer reaches a head recorded earlier, or None if it still does: the
+    row must be stored with the same hash, unless retention pruned it (the anchor is at or past
+    it). Removing rows from the end of the chain shows here and nowhere else."""
+    hashes = {row.id: row.row_hash for row in rows}
+    if anchor is not None:
+        hashes.setdefault(anchor.row_id, anchor.row_hash)  # the last pruned row keeps its hash
+    if recorded.row_id in hashes:
+        if hashes[recorded.row_id] != recorded.row_hash:
+            return f"row {recorded.row_id}'s hash doesn't match the recorded head"
+        return None
+    if anchor is not None and recorded.row_id < anchor.row_id:
+        return None  # retention pruned it
+    return f"row {recorded.row_id}, the recorded head, is missing"
+
+
 INSERT = (
     "INSERT INTO audit_log (ts, actor_type, actor_id, conversation_id, action, args_hash,"
     " result_code, policy_version, prev_hash, row_hash)"
@@ -149,11 +187,12 @@ INSERT = (
     " RETURNING id"
 )
 LAST_HASH = "SELECT row_hash FROM audit_log ORDER BY id DESC LIMIT 1"
+NEWEST = "SELECT id, row_hash FROM audit_log ORDER BY id DESC LIMIT 1"
 SELECT_ALL = (
     "SELECT id, ts, actor_type, actor_id, conversation_id, action, args_hash, result_code,"
     " policy_version, prev_hash, row_hash FROM audit_log ORDER BY id"
 )
-ANCHOR = "SELECT row_hash FROM audit_anchor WHERE id = 1"
+ANCHOR = "SELECT row_id, row_hash FROM audit_anchor WHERE id = 1"
 # The last row to prune: before the first row at or after the cutoff, and never the newest row.
 LAST_PRUNED = (
     "SELECT id, row_hash FROM audit_log WHERE id < LEAST("
@@ -188,15 +227,25 @@ def read_chain(conn: psycopg.Connection) -> list[AuditRow]:
     return [_row(values) for values in conn.execute(SELECT_ALL)]
 
 
-def chain_start(conn: psycopg.Connection) -> str:
-    """The hash the first stored row follows: the anchor after pruning, else `GENESIS_HASH`."""
-    anchor = conn.execute(ANCHOR).fetchone()
-    return str(anchor[0]) if anchor else GENESIS_HASH
+def head(conn: psycopg.Connection) -> Head | None:
+    """The newest row's position, None for an empty chain."""
+    return _head(conn.execute(NEWEST).fetchone())
 
 
-def verify_stored(conn: psycopg.Connection) -> ChainCheck:
-    """Verify the chain as stored, from its anchor (`make verify-audit`, the ops console)."""
-    return verify_chain(read_chain(conn), chain_start(conn))
+def anchor(conn: psycopg.Connection) -> Head | None:
+    """The last pruned row's position, None if retention never pruned."""
+    return _head(conn.execute(ANCHOR).fetchone())
+
+
+def verify_stored(conn: psycopg.Connection, recorded: Head | None = None) -> ChainCheck:
+    """Verify the chain as stored, from its anchor (`make verify-audit`, the ops console), and
+    that it still reaches `recorded`, a head kept outside the database, when one is given."""
+    rows, start = read_chain(conn), anchor(conn)
+    check = verify_chain(rows, start.row_hash if start else GENESIS_HASH)
+    if not check.ok or recorded is None:
+        return check
+    problem = check_head(rows, start, recorded)
+    return check if problem is None else ChainCheck(check.rows_checked, recorded.row_id, problem)
 
 
 def prune_before(conn: psycopg.Connection, cutoff: datetime, now: datetime) -> int:
@@ -210,6 +259,10 @@ def prune_before(conn: psycopg.Connection, cutoff: datetime, now: datetime) -> i
         conn.execute(SET_ANCHOR, (last[0], last[1], now))
         deleted = conn.execute("DELETE FROM audit_log WHERE id <= %s", (last[0],))
         return deleted.rowcount
+
+
+def _head(values: tuple[Any, ...] | None) -> Head | None:
+    return Head(int(values[0]), str(values[1])) if values else None
 
 
 def _row(values: tuple[Any, ...]) -> AuditRow:

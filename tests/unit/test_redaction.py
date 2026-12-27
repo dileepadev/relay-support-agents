@@ -1,6 +1,7 @@
 """Redaction masks personal data and secrets, and leaves the app's references readable (#44)."""
 
 import base64
+import hashlib
 import secrets
 
 import pytest
@@ -74,3 +75,17 @@ def test_attribute_keys_are_judged_by_their_last_segment() -> None:
         "gen_ai.usage.input_tokens": 12,
         "relay.code": "OK",
     }
+
+
+def test_the_audit_chains_positions_are_logged_exactly() -> None:
+    position = "1234:" + hashlib.sha256(b"row").hexdigest()
+
+    kept = redact_attributes({"audit_head": position, "audit_anchor": position})
+
+    assert kept == {"audit_head": position, "audit_anchor": position}
+    assert redact_value(position) == "1234:[SECRET]"  # anywhere else a hash reads as a token
+
+
+@pytest.mark.parametrize("value", [APPROVAL_TOKEN, f"1:{APPROVAL_TOKEN}", "dana.reyes@example.com"])
+def test_only_a_chain_position_survives_under_its_key(value: str) -> None:
+    assert redact_attributes({"audit_head": value})["audit_head"] != value
