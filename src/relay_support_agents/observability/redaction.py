@@ -7,6 +7,10 @@ Two rules, applied to everything this app exports:
   API keys, bearer tokens, long opaque tokens, one-time codes) is masked wherever it appears.
 - Personal data is masked: email addresses, phone numbers and card numbers.
 
+One exception: the audit chain's positions (`audit_head`, `audit_anchor`, #154) are kept
+exactly, or a hash would read as an opaque token. They are public SHA-256 digests, and only a
+value in their exact `[row_id]:[64 hex digits]` form is kept.
+
 Traces carry no customer or agent free text in the first place (lengths and kinds only);
 this is the net under that rule, and the test that exports a whole conversation holds both.
 """
@@ -21,6 +25,8 @@ SECRET_KEYS = frozenset(
      "api_key", "one_time_code", "otp", "cookie"}
 )  # fmt: skip
 SECRET_SUFFIXES = ("_token", "_secret", "_password", "_api_key")
+CHAIN_POSITION_KEYS = frozenset({"audit_head", "audit_anchor"})
+CHAIN_POSITION = re.compile(r"[1-9][0-9]*:[0-9a-f]{64}")  # `domain.audit.HEAD_FORMAT`
 
 # Most specific first: a JWT holds dots and dashes a looser pattern would split.
 TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -49,12 +55,17 @@ def is_secret_key(key: str) -> bool:
     return name in SECRET_KEYS or name.endswith(SECRET_SUFFIXES)
 
 
+def is_chain_position(key: str, value: str) -> bool:
+    """An audit chain position under its own key: a public hash, kept exactly (#154)."""
+    return key in CHAIN_POSITION_KEYS and CHAIN_POSITION.fullmatch(value) is not None
+
+
 def redact_value(value: Any, key: str = "") -> Any:
     """A JSON-like value with secret keys dropped and every string redacted."""
     if key and is_secret_key(key):
         return REDACTED
     if isinstance(value, str):
-        return redact_text(value)
+        return value if is_chain_position(key, value) else redact_text(value)
     if isinstance(value, Mapping):
         return {str(k): redact_value(v, str(k)) for k, v in value.items()}
     if isinstance(value, tuple):  # OpenTelemetry keeps attribute sequences as tuples

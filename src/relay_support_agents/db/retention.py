@@ -8,6 +8,10 @@ tickets and handoffs stay, and hold no message text. Audit rows go through
 
 Runs as the owner role (`MIGRATION_DATABASE_URL`), because the app roles can't delete audit
 rows. Run it once a day; in AWS a schedule does (#47). Safe to run again at any time.
+
+Each run also logs the audit chain's head and anchor (`[row_id]:[row_hash]`). The logs are
+kept outside the database, so a head logged earlier lets `make verify-audit HEAD=...` show
+rows removed from the end of the chain (#154).
 """
 
 import sys
@@ -18,7 +22,7 @@ import psycopg
 from psycopg import sql
 
 from relay_support_agents.db.connection import owner_database_url
-from relay_support_agents.domain.audit import prune_before
+from relay_support_agents.domain.audit import Head, anchor, head, prune_before
 from relay_support_agents.observability.logging import configure_logging, get_logger
 
 logger = get_logger(__name__)
@@ -64,11 +68,17 @@ def main() -> int:
     configure_logging()
     with psycopg.connect(owner_database_url()) as conn:
         done = apply_retention(conn, datetime.now(UTC))
+        newest, start = head(conn), anchor(conn)
     logger.info(
         "retention applied",
         extra={"transcripts_deleted": done.transcripts, "audit_rows_pruned": done.audit_rows},
     )
+    logger.info("audit head", extra={"audit_head": _text(newest), "audit_anchor": _text(start)})
     return 0
+
+
+def _text(position: Head | None) -> str | None:
+    return str(position) if position else None
 
 
 if __name__ == "__main__":

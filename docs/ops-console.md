@@ -50,6 +50,6 @@ Every number comes from tables the API can already read; the route is `GET /v1/a
 
 ## Audit view
 
-The Audit tab searches the audit log by conversation, customer or tool name (the newest 500 entries that match), through `GET /v1/audit`. **Verify chain** recomputes every row's hash, as `make verify-audit` does, and reports the first row that doesn't fit: a row someone changed or deleted breaks the chain from that row on.
+The Audit tab searches the audit log by conversation, customer or tool name (the newest 500 entries that match), through `GET /v1/audit`. **Verify chain** recomputes every row's hash, as `make verify-audit` does, and reports the first row that doesn't fit: a row someone changed or deleted breaks the chain from that row on. It can't see rows removed from the end of the chain; for that, run `make verify-audit HEAD=[row_id]:[row_hash]` with the latest head from the retention job's log (#154).
 
 ![The Audit tab, filtered by customer, after a chain check](images/audit-view.png)

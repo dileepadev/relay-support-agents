@@ -141,8 +141,8 @@ redteam-generate: ## Generate about 60 attacks with promptfoo (REDTEAM_GENERATOR
 redteam-import: ## Free: turn promptfoo's attacks into draft attack files for review
 	uv run python -m evals.redteam.promptfoo evals/redteam/drafts/promptfoo.yaml
 
-verify-audit: ## Recompute the audit hash chain and report the first broken link
-	uv run python -m relay_support_agents.db.verify_audit
+verify-audit: ## Recompute the audit hash chain and report the first broken link (HEAD=[row_id]:[row_hash] also checks a logged head)
+	uv run python -m relay_support_agents.db.verify_audit $(if $(HEAD),--head $(HEAD))
 
 retention: ## Delete transcripts after 30 days and audit rows after a year (owner role)
 	uv run python -m relay_support_agents.db.retention

@@ -1,5 +1,6 @@
 """The audit chain in Postgres: app roles append, tampering is caught, appends don't fork."""
 
+import json
 import os
 import threading
 from collections.abc import Iterator
@@ -8,12 +9,14 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 
-from relay_support_agents.db import verify_audit
+from relay_support_agents.db import retention, verify_audit
 from relay_support_agents.domain.audit import (
     ActorType,
     AuditEntry,
+    Head,
     append,
     hash_args,
+    head,
     prune_before,
     read_chain,
     verify_chain,
@@ -139,3 +142,61 @@ def test_the_app_roles_cant_prune(app_conn: psycopg.Connection) -> None:
 
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         prune_before(app_conn, T0 + timedelta(days=1), T0 + timedelta(days=400))
+
+
+@pytest.fixture
+def owner_url(schema: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point `make verify-audit` and `make retention` at the test's schema."""
+    url = os.environ["TEST_DATABASE_URL"]
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", f"{url}?options=-csearch_path%3D{schema}")
+
+
+@pytest.mark.usefixtures("owner_url")
+def test_removing_the_newest_rows_fails_against_a_recorded_head(
+    app_conn: psycopg.Connection, conn: psycopg.Connection
+) -> None:
+    ids = [append(app_conn, entry(n)).id for n in range(4)]
+    recorded = head(conn)
+    assert recorded is not None
+    assert recorded.row_id == ids[-1]
+
+    conn.execute(b"DELETE FROM audit_log WHERE id >= %s", (ids[2],))
+
+    assert verify_stored(conn).ok  # the chain alone can't tell
+    check = verify_stored(conn, recorded)
+    assert check.first_broken_id == ids[-1]
+    assert check.problem == f"row {ids[-1]}, the recorded head, is missing"
+    assert verify_audit.main() == 0
+    assert verify_audit.main(["--head", str(recorded)]) == 1
+
+
+@pytest.mark.usefixtures("owner_url")
+def test_a_head_retention_pruned_later_and_an_intact_chain_still_verify(
+    app_conn: psycopg.Connection, conn: psycopg.Connection
+) -> None:
+    append(app_conn, entry(1))
+    row = append(app_conn, entry(2))
+    recorded = Head(row.id, row.row_hash)
+    for n in range(3, 6):
+        append(app_conn, entry(n))
+    assert verify_audit.main(["--head", str(recorded)]) == 0
+
+    assert prune_before(conn, T0 + timedelta(seconds=4), T0 + timedelta(days=400)) == 3
+    assert verify_stored(conn, recorded).ok
+    assert verify_audit.main(["--head", str(recorded)]) == 0
+
+
+@pytest.mark.usefixtures("owner_url")
+def test_the_retention_job_logs_the_head_where_verify_audit_can_use_it(
+    app_conn: psycopg.Connection, conn: psycopg.Connection, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for n in range(3):
+        append(app_conn, entry(n))
+
+    assert retention.main() == 0
+
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    [logged] = [line for line in lines if line["message"] == "audit head"]
+    assert Head.parse(logged["audit_head"]) == head(conn)
+    assert "audit_anchor" in logged  # None until retention prunes
+    assert verify_audit.main(["--head", logged["audit_head"]]) == 0
