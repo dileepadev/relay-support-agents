@@ -16,6 +16,7 @@ Every release also includes an **Eval results** table measured on the test split
 ### Fixed - Unreleased
 
 - A specialist's decision now reaches the chat even when it lands before the chat's stream is listening (#151). Before, the outcome went out only as a Postgres `NOTIFY`, and a stream that started listening a moment later never got it, so the chat kept saying "A specialist is reviewing this request". The stream now listens before it reports it is connected. The chat names the approval it waits for (`GET /v1/conversations/{id}/events?approval_id=`), and an outcome decided before that is replayed from the saved conversation.
+- Red text on the light red badges and buttons now meets WCAG AA contrast (#30): "SLA breached", the risk-flag badges in the console and the kill-switch confirm button measured 3.99:1 against the 4.5:1 minimum. The light theme's `--destructive` token is darker (`oklch(0.48 0.2 27.6)`: 5.93:1 on its tint, 4.86:1 on hover), and `tests/unit/web/test_contrast.py` checks every text and background pair the chat and console use.
 
 ## [v1.0.0] - 2026-12-26
 
