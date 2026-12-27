@@ -24,7 +24,7 @@ locals {
   # below are left out; so are empty values.
   set_elsewhere = [
     "POSTGRES_PASSWORD", "POSTGRES_PORT", "DATABASE_URL", "MIGRATION_DATABASE_URL",
-    "MCP_URL", "MCP_TOKEN_SIGNING_KEY", "MCP_ALLOWED_HOSTS", "ANTHROPIC_API_KEY",
+    "MCP_URL", "MCP_TOKEN_PRIVATE_KEY", "MCP_TOKEN_PUBLIC_KEY", "MCP_ALLOWED_HOSTS", "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY", "OLLAMA_BASE_URL", "API_URL", "API_SESSION_KEY", "STAFF_ACCOUNTS",
     "WEB_ORIGINS", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LOCAL_API_DB_PASSWORD",
     "LOCAL_MCP_DB_PASSWORD",
@@ -249,9 +249,16 @@ resource "random_password" "db_user" {
 }
 
 resource "random_password" "key" {
-  for_each = toset(["MCP_TOKEN_SIGNING_KEY", "API_SESSION_KEY"])
+  for_each = toset(["API_SESSION_KEY"])
   length   = 64
   special  = false
+}
+
+# Agent tokens are ES256 (#155): the API signs them with the private key; the MCP server
+# checks them with the public key and never gets the private one, so it can't mint a token.
+resource "tls_private_key" "mcp_token" {
+  algorithm   = "ECDSA"
+  ecdsa_curve = "P256"
 }
 
 locals {
@@ -263,7 +270,7 @@ module "secrets" {
   prefix      = "relay/${var.environment}"
   kms_key_arn = aws_kms_key.app.arn
   values = {
-    MCP_TOKEN_SIGNING_KEY  = random_password.key["MCP_TOKEN_SIGNING_KEY"].result
+    MCP_TOKEN_PRIVATE_KEY  = tls_private_key.mcp_token.private_key_pem_pkcs8
     API_SESSION_KEY        = random_password.key["API_SESSION_KEY"].result
     API_DATABASE_URL       = "postgresql://relay_api:${random_password.db_user["api"].result}@${local.db_host}?sslmode=require"
     MCP_DATABASE_URL       = "postgresql://relay_mcp:${random_password.db_user["mcp"].result}@${local.db_host}?sslmode=require"
@@ -298,7 +305,7 @@ module "api" {
   })
   secrets = {
     DATABASE_URL          = module.secrets.arns["API_DATABASE_URL"]
-    MCP_TOKEN_SIGNING_KEY = module.secrets.arns["MCP_TOKEN_SIGNING_KEY"]
+    MCP_TOKEN_PRIVATE_KEY = module.secrets.arns["MCP_TOKEN_PRIVATE_KEY"]
     API_SESSION_KEY       = module.secrets.arns["API_SESSION_KEY"]
     ANTHROPIC_API_KEY     = module.secrets.arns["ANTHROPIC_API_KEY"]
     OPENAI_API_KEY        = module.secrets.arns["OPENAI_API_KEY"]
@@ -323,13 +330,13 @@ module "mcp" {
   kms_key_arn          = aws_kms_key.app.arn
   log_retention_days   = var.log_retention_days
   environment = merge(local.app_settings, {
-    MCP_URL           = "http://0.0.0.0:${local.mcp_port}/mcp"
-    MCP_ALLOWED_HOSTS = jsonencode([local.mcp_host])
-    HEALTH_PORT       = tostring(local.mcp_port)
+    MCP_URL              = "http://0.0.0.0:${local.mcp_port}/mcp"
+    MCP_ALLOWED_HOSTS    = jsonencode([local.mcp_host])
+    HEALTH_PORT          = tostring(local.mcp_port)
+    MCP_TOKEN_PUBLIC_KEY = tls_private_key.mcp_token.public_key_pem # public: not a secret
   })
   secrets = {
-    DATABASE_URL          = module.secrets.arns["MCP_DATABASE_URL"]
-    MCP_TOKEN_SIGNING_KEY = module.secrets.arns["MCP_TOKEN_SIGNING_KEY"]
+    DATABASE_URL = module.secrets.arns["MCP_DATABASE_URL"]
   }
 }
 

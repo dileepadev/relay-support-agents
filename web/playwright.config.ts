@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import path from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -22,14 +22,17 @@ function required(name: string): string {
   return value;
 }
 
-/** Fresh keys per run; only the servers use them. */
-const signingKey = randomBytes(32).toString("hex");
+/** Fresh keys per run; only the servers use them. The MCP server gets only the public key. */
+const tokenKeys = generateKeyPairSync("ec", {
+  namedCurve: "P-256",
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
 const sessionKey = randomBytes(32).toString("hex");
 
 /** Settings both Python processes read; the model IDs are never called in scripted mode. */
 const shared = {
   MCP_URL: `http://127.0.0.1:${PORTS.mcp}/mcp`,
-  MCP_TOKEN_SIGNING_KEY: signingKey,
   MCP_RATE_LIMIT_PER_MINUTE: "600",
   AGENT_MODE: "multi",
   ROUTER_MODEL: "scripted",
@@ -77,7 +80,11 @@ export default defineConfig({
       command: "uv run python -m relay_support_agents.mcp_server",
       cwd: ROOT,
       port: PORTS.mcp,
-      env: { ...shared, DATABASE_URL: required("E2E_MCP_DATABASE_URL") },
+      env: {
+        ...shared,
+        DATABASE_URL: required("E2E_MCP_DATABASE_URL"),
+        MCP_TOKEN_PUBLIC_KEY: tokenKeys.publicKey,
+      },
       reuseExistingServer: false,
       stdout: "pipe",
       timeout: 60_000,
@@ -92,6 +99,7 @@ export default defineConfig({
         DATABASE_URL: required("E2E_API_DATABASE_URL"),
         API_URL,
         API_SESSION_KEY: sessionKey,
+        MCP_TOKEN_PRIVATE_KEY: tokenKeys.privateKey,
         API_SESSION_MINUTES: "60",
         STAFF_ACCOUNTS: JSON.stringify({
           [STAFF.username]: staffHash(STAFF),

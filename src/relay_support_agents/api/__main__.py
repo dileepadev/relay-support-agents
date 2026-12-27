@@ -62,12 +62,12 @@ def models(settings: Settings, api: ApiSettings) -> ModelSource:
 def lifespan_app(settings: Settings, api: ApiSettings) -> Callable[[], FastAPI]:
     """The app; the checkpointer's connection lives as long as the server."""
     url = str(settings.database_url)
-    if settings.mcp_token_signing_key is None:
-        raise SystemExit("MCP_TOKEN_SIGNING_KEY is not set")
+    if settings.mcp_token_private_key is None:
+        raise SystemExit("MCP_TOKEN_PRIVATE_KEY is not set (`make token-keys` makes a pair)")
     lifetimes = load_policy().approvals
     if lifetimes is None:
         raise SystemExit("the current policy has no approval lifetimes")
-    key = settings.mcp_token_signing_key
+    tokens = AgentTokens(settings.mcp_token_private_key)
 
     def factory() -> FastAPI:
         @asynccontextmanager
@@ -78,7 +78,7 @@ def lifespan_app(settings: Settings, api: ApiSettings) -> Callable[[], FastAPI]:
                     graph=build_graph(saver),
                     config=GraphConfig.from_settings(settings),
                     endpoint=McpEndpoint(settings.mcp_url),
-                    tokens=AgentTokens(key),
+                    tokens=tokens,
                     connect=partial(connect, url),
                     models=models(settings, api),
                     switches=switches,

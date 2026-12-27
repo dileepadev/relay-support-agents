@@ -207,7 +207,8 @@ resource "aws_iam_role" "github_deploy" {
 ```bash
 DATABASE_URL=postgresql://relay_support_agents_api:***@localhost:5432/relay_support_agents
 MCP_URL=http://localhost:8001/mcp
-MCP_TOKEN_SIGNING_KEY=          # from Secrets Manager in AWS
+MCP_TOKEN_PRIVATE_KEY=          # ES256, agent API only; from Secrets Manager in AWS (#155)
+MCP_TOKEN_PUBLIC_KEY=           # the MCP server checks tokens with this and can't mint them
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=                 # for the user simulator (a different model family) and the E6 comparison
 AGENT_MODE=multi                # multi | single (baseline for E11)

@@ -79,6 +79,9 @@ load-test: ## k6: LOAD_VUS concurrent conversations for LOAD_DURATION (scripted 
 staff-password: ## Hash a staff password for STAFF_ACCOUNTS (reads it from stdin)
 	@uv run python -m relay_support_agents.api.sessions
 
+token-keys: ## Print a new ES256 key pair for the agent tokens as .env lines: make token-keys >> .env
+	@uv run python -m relay_support_agents.mcp_server.keys
+
 dev-token: ## Print a 5-minute MCP token: make dev-token CUSTOMER=C-104 AGENT=support
 	@uv run python -m relay_support_agents.mcp_server.dev_tokens $(CUSTOMER) $(AGENT)
 

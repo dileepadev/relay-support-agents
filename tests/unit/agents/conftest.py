@@ -21,12 +21,14 @@ from relay_support_agents.domain.audit import AuditEntry
 from relay_support_agents.domain.policy import load_policy
 from relay_support_agents.mcp_server.app import build_app, build_server, transport_security
 from relay_support_agents.mcp_server.auth import AgentName, TokenVerifier
+from relay_support_agents.mcp_server.keys import generate_key_pair
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.tools.base import StrictTool, ToolDeps
 from relay_support_agents.mcp_server.tools.read import build_read_tools
 from relay_support_agents.mcp_server.tools.write import build_write_tools
 
-KEY = SecretStr("agent-side-test-signing-key-" + "k" * 32)
+PRIVATE_PEM, PUBLIC_PEM = generate_key_pair()
+KEY = SecretStr(PRIVATE_PEM)
 SESSION = Session("C-101", "CV-1")
 MCP_URL = "http://localhost/mcp"
 OpenClient = Callable[..., AbstractAsyncContextManager[AgentMcpClient]]
@@ -50,7 +52,7 @@ def asgi_app(tools: Sequence[StrictTool]) -> tuple[Any, Any]:
     server = build_server(tools)
     app = build_app(
         server,
-        verifier=TokenVerifier(KEY),
+        verifier=TokenVerifier(PUBLIC_PEM),
         limiter=RateLimiter(limit=100),
         security=transport_security((), 8001),
     )

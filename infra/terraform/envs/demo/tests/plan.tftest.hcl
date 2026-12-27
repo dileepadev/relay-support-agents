@@ -25,6 +25,8 @@ mock_provider "aws" {
 
 mock_provider "random" {}
 
+mock_provider "tls" {}
+
 # The real provider knows each validation record's domain at plan time; a mock doesn't,
 # and the records' for_each needs it.
 override_resource {
@@ -85,6 +87,15 @@ run "plan" {
   assert {
     condition     = length(module.observability.alarm_names) == 4
     error_message = "The four alarms of design §13 must exist."
+  }
+
+  assert {
+    condition = (
+      contains(module.api.secret_names, "MCP_TOKEN_PRIVATE_KEY") &&
+      !contains(module.mcp.secret_names, "MCP_TOKEN_PRIVATE_KEY") &&
+      !contains(module.jobs.secret_names, "MCP_TOKEN_PRIVATE_KEY")
+    )
+    error_message = "Only the API task may hold the private token key (#155)."
   }
 }
 

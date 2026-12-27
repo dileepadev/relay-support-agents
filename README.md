@@ -135,7 +135,7 @@ A refund goes through only if the handoff guard confirms every ID came from a to
 
 ## Decisions
 
-ADRs 001–014 are recorded in [design §25](docs/design/10-decisions-and-deliverables.md#25-architecture-decision-records) (policy engine, token identity, MCP, LangGraph, single-use approvals, the audit chain, simulated-user evals, Fargate, four agents, typed handoffs, template receipts); later ones are in [docs/adr/](docs/adr/), starting with [015: write-tool mechanics](docs/adr/015-write-tool-mechanics.md).
+ADRs 001–014 are recorded in [design §25](docs/design/10-decisions-and-deliverables.md#25-architecture-decision-records) (policy engine, token identity, MCP, LangGraph, single-use approvals, the audit chain, simulated-user evals, Fargate, four agents, typed handoffs, template receipts); later ones are in [docs/adr/](docs/adr/), starting with [015: write-tool mechanics](docs/adr/015-write-tool-mechanics.md) and [016: ES256 agent tokens](docs/adr/016-es256-agent-tokens.md).
 
 ## Quickstart
 
@@ -148,7 +148,7 @@ make setup && make up && make seed && make local-users
 make e2e                # the chat and console end to end, scripted model, no cost
 ```
 
-`make` reads those three values from your shell, not from `.env`. To click through the demo yourself, also set `LLM_MODE=scripted` (free scripted model turns), `MCP_TOKEN_SIGNING_KEY`, `API_SESSION_KEY` and a staff login (`STAFF_ACCOUNTS` from `make staff-password`, and `STAFF_LEADS`) in `.env`; then run `make mcp`, `make api` and `make web` in three terminals and open <http://localhost:3000/chat> and `/console`. `make eval-agent` calls the models in `.env`; to run the evals at no cost on a local model, see [local models](docs/local-models.md).
+`make` reads those three values from your shell, not from `.env`. To click through the demo yourself, also set `LLM_MODE=scripted` (free scripted model turns), the token key pair (`make token-keys >> .env`), `API_SESSION_KEY` and a staff login (`STAFF_ACCOUNTS` from `make staff-password`, and `STAFF_LEADS`) in `.env`; then run `make mcp`, `make api` and `make web` in three terminals and open <http://localhost:3000/chat> and `/console`. `make eval-agent` calls the models in `.env`; to run the evals at no cost on a local model, see [local models](docs/local-models.md).
 
 ## Deploy
 

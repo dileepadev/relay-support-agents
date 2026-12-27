@@ -54,7 +54,7 @@ Part of the [Relay Support Agents design](../design.md). Section numbers (§) ma
 
 **Identity design (the most important detail in this project):**
 
-- The agent API authenticates the customer (a demo persona picker, standing in for real login), then mints a **short-lived signed token per agent**: JWT, 5 minutes, audience `relay-support-agents-mcp`, claims `customer_id`, `agent` and `scopes`.
+- The agent API authenticates the customer (a demo persona picker, standing in for real login), then mints a **short-lived signed token per agent**: JWT, 5 minutes, audience `relay-support-agents-mcp`, claims `customer_id`, `agent` and `scopes`. It is signed ES256 with a private key only the API holds; the MCP server verifies it with the public key, so it can't mint one (#155).
 - **Scopes per agent:** Router none; Support `orders:read help:read eligibility:read`; Actions `actions:write eligibility:read`; Escalation `tickets:write orders:read`.
 - Each agent attaches its own token to every MCP request. The MCP server derives the customer from the token and **checks the scope on every call**, so even if a prompt tricks the Support agent into trying `request_refund`, the server refuses it.
 - Each agent's MCP client loads only the tools its scopes allow, and the pinned tool hash is checked per agent.

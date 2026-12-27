@@ -24,10 +24,12 @@ from relay_support_agents.mcp_server.auth import (
 )
 from relay_support_agents.mcp_server.auth import Scope as McpScope
 from relay_support_agents.mcp_server.dev_tokens import DevClaims, mint_dev_token
+from relay_support_agents.mcp_server.keys import generate_key_pair
 from relay_support_agents.mcp_server.ratelimit import RateLimiter
 from relay_support_agents.mcp_server.tool_audit import ToolAccess, ToolOutcome, run_tool
 
-KEY = SecretStr("test-signing-key-" + "x" * 32)
+PRIVATE_PEM, PUBLIC_PEM = generate_key_pair()
+KEY = SecretStr(PRIVATE_PEM)
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 META = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -76,7 +78,7 @@ def client(audit: list[AuditEntry]) -> Iterator[TestClient]:
     add_test_tools(server, audit)
     app = build_app(
         server,
-        verifier=TokenVerifier(KEY),
+        verifier=TokenVerifier(PUBLIC_PEM),
         limiter=RateLimiter(limit=3),
         security=transport_security((), 8001),
         clock=lambda: NOW,
@@ -137,7 +139,7 @@ def test_a_missing_scope_is_refused_and_still_audited(
         None,
         "not-a-token",
         support_token(now=datetime(2026, 12, 22, 11, 0, tzinfo=UTC)),
-        support_token(key=SecretStr("another-key-" + "y" * 32)),
+        support_token(key=SecretStr(generate_key_pair()[0])),
     ],
     ids=["no-token", "garbage", "expired", "bad-signature"],
 )
@@ -177,7 +179,7 @@ def test_a_listed_host_is_answered(audit: list[AuditEntry], host: str) -> None:
     add_test_tools(server, audit)
     app = build_app(
         server,
-        verifier=TokenVerifier(KEY),
+        verifier=TokenVerifier(PUBLIC_PEM),
         limiter=RateLimiter(limit=3),
         security=transport_security((), 8001, ("mcp.relay.internal",)),
         clock=lambda: NOW,
@@ -197,7 +199,7 @@ async def test_the_token_is_removed_before_the_mcp_app_runs() -> None:
         seen.append(scope["headers"])
 
     middleware = AuthMiddleware(
-        inner, verifier=TokenVerifier(KEY), limiter=RateLimiter(5), clock=lambda: NOW
+        inner, verifier=TokenVerifier(PUBLIC_PEM), limiter=RateLimiter(5), clock=lambda: NOW
     )
     headers = [(b"authorization", f"Bearer {support_token()}".encode()), (b"x-other", b"1")]
 
