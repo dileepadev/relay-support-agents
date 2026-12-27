@@ -266,6 +266,46 @@ def test_an_approval_reaches_the_chat_through_the_open_stream(
     assert audit == [("staff:sam", "approved")]
 
 
+@pytest.mark.parametrize("approved", [True, False])
+def test_a_decision_made_before_the_stream_opens_is_replayed(
+    database: TrialDatabase, approved: bool
+) -> None:
+    """The notice is gone by the time the chat listens; the stream replays the saved turn."""
+    found: dict[str, Any] = {}
+
+    async def run() -> None:
+        async with client(database, demo_scripts) as http:
+            chat = await start(http, "C-104")
+            asked = await chat.post("/messages", {"text": "My lamp arrived broken."})
+            shown = first(asked, "confirmation_required")
+            waiting = await chat.post(f"/confirmations/{shown['action_id']}", {"confirmed": True})
+            approval_id = first(waiting, "approval_pending")["approval_id"]
+            decision = {"approved": approved, "reason": "Checked the photo on file."}
+            response = await http.post(f"/v1/approvals/{approval_id}/decision",
+                                       json=decision, headers=await staff(http))  # fmt: skip
+            assert response.status_code == 200, response.text
+            found["reply"] = response.json()["reply"]
+            url = f"/v1/conversations/{chat.conversation_id}/events"
+            with anyio.fail_after(30):  # before the fix, the stream waited forever
+                opened = await http.get(url, params={"approval_id": approval_id},
+                                        headers=chat.auth)  # fmt: skip
+            found["events"] = events(opened.text)
+            bad = await http.get(url, params={"approval_id": "x"}, headers=chat.auth)
+            found["bad_status"] = bad.status_code
+
+    anyio.run(run)
+    replayed: list[tuple[str, Any]] = found["events"]
+    names = [name for name, _ in replayed]
+    assert (names[0], names[-1]) == ("approval_resolved", "done")
+    assert first(replayed, "approval_resolved")["approved"] is approved
+    words = "".join(data["text"] for name, data in replayed if name == "token")
+    assert words.strip() == found["reply"]
+    assert ("receipt" in names) is approved
+    if approved:
+        assert first(replayed, "receipt")["reference"].startswith("RF-")
+    assert found["bad_status"] == 422
+
+
 # --- sessions --------------------------------------------------------------------------------
 
 

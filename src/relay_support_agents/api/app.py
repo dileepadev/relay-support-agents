@@ -27,7 +27,7 @@ from relay_support_agents.api import store
 from relay_support_agents.api.activity import describe
 from relay_support_agents.api.admin import AdminDeps, admin_router
 from relay_support_agents.api.events import Before, Event, action_id, card, done, turn_events
-from relay_support_agents.api.notify import Resolved, listen, publish
+from relay_support_agents.api.notify import Resolved, already_resolved, publish, subscribe
 from relay_support_agents.api.ops import AuditFilter, audit_search
 from relay_support_agents.api.privacy import privacy_router
 from relay_support_agents.api.runtime import Runtime, mcp_unreachable
@@ -222,25 +222,55 @@ async def turn_stream(deps: ApiDeps, who: Who, run: Run) -> AsyncIterator[str]:
                 yield event.encode()
 
 
-async def resolved_stream(deps: ApiDeps, conversation_id: str) -> AsyncIterator[str]:
+async def resolved_stream(deps: ApiDeps, who: Who, approval_id: str | None) -> AsyncIterator[str]:
     """Open while an approval is pending; ends after its outcome, from whichever instance.
 
     The chat opens it on `approval_pending` (or on load, when one is pending) and closes it
-    on `done`, so an idle chat holds no database connection.
+    on `done`, so an idle chat holds no database connection. It listens before it says it
+    is connected; with `approval_id`, an outcome published before that is replayed.
     """
-    yield ": connected\n\n"
-    async for resolved in listen(deps.listen_url, conversation_id, deps.listen_options):
-        yield Event(
+    async with subscribe(deps.listen_url, who.conversation_id, deps.listen_options) as outcomes:
+        yield ": connected\n\n"
+        missed = await missed_outcome(deps, who, approval_id) if approval_id else None
+        if missed is not None:
+            for event in outcome_events(missed):
+                yield event
+            return
+        async for resolved in outcomes:
+            if approval_id in (None, resolved.approval_id):
+                for event in outcome_events(resolved):
+                    yield event
+                return
+
+
+async def missed_outcome(deps: ApiDeps, who: Who, approval_id: str) -> Resolved | None:
+    """The approval's outcome if it was published before the stream listened."""
+
+    def read() -> tuple[dict[str, Any] | None, store.Owner | None]:
+        with deps.runtime.connect() as conn:
+            return store.approval(conn, approval_id), store.owner(conn, who.conversation_id)
+
+    approval, owner = await anyio.to_thread.run_sync(read)
+    if approval is None or owner is None or owner.customer_id != who.customer_id:
+        return None
+    last = await deps.runtime.last_turn(who)
+    return already_resolved(who.conversation_id, approval_id, approval, owner.status, last)
+
+
+def outcome_events(resolved: Resolved) -> list[str]:
+    events = [
+        Event(
             "approval_resolved",
             {"approval_id": resolved.approval_id, "approved": resolved.approved},
         ).encode()
-        for word in resolved.reply.split(" ") if resolved.reply else []:
-            yield Event("token", {"text": f"{word} "}).encode()
-        if resolved.reference:
-            data = {"reference": resolved.reference, "text": resolved.reply}
-            yield Event("receipt", data).encode()
-        yield Event("done", {"agents": []}).encode()
-        return
+    ]
+    for word in resolved.reply.split(" ") if resolved.reply else []:
+        events.append(Event("token", {"text": f"{word} "}).encode())
+    if resolved.reference:
+        data = {"reference": resolved.reference, "text": resolved.reply}
+        events.append(Event("receipt", data).encode())
+    events.append(Event("done", {"agents": []}).encode())
+    return events
 
 
 # --- views -----------------------------------------------------------------------------------
@@ -421,10 +451,18 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
         return sse(turn_stream(deps, who, lambda c: c.resume(event)))
 
     @app.get("/v1/conversations/{conversation_id}/events")
-    async def events(conversation_id: str, caller: Caller) -> StreamingResponse:
-        """Stays open; approval outcomes arrive here whichever instance handled them."""
-        customer_in(caller, conversation_id)
-        return sse(resolved_stream(deps, conversation_id))
+    async def events(
+        conversation_id: str,
+        caller: Caller,
+        approval_id: Annotated[str | None, Query(pattern=r"^AP-[0-9]+$")] = None,
+    ) -> StreamingResponse:
+        """Stays open; approval outcomes arrive here whichever instance handled them.
+
+        Pass the awaited `approval_id` to get its outcome even if it was decided before the
+        stream opened.
+        """
+        who = customer_in(caller, conversation_id)
+        return sse(resolved_stream(deps, who, approval_id))
 
     @app.get("/v1/approvals")
     async def approvals(
@@ -498,8 +536,10 @@ def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoi
                 reply = await conversation.resume(Resume(kind, approval_id), token)
         reference = reply.result.reference if reply.result else None
         resolved = Resolved(who.conversation_id, approval_id, body.approved, reply.text, reference)
-        await db(publish, resolved)
+        # Active first: a stream that sees the conversation active replays the saved turn,
+        # and one that still sees it waiting was already listening for this notice.
         await db(store.set_status, who.conversation_id, "active")
+        await db(publish, resolved)
         return {"approval_id": approval_id, "approved": body.approved, "decided_by": staff.subject,
                 "reply": reply.text}  # fmt: skip
 

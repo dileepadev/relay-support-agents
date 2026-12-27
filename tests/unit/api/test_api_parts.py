@@ -13,7 +13,7 @@ from relay_support_agents.agents.conversation import TurnReply
 from relay_support_agents.agents.state import CaseState, PendingAction
 from relay_support_agents.api.activity import describe
 from relay_support_agents.api.events import Before, action_id, card, tokens, turn_events
-from relay_support_agents.api.notify import Resolved, parse
+from relay_support_agents.api.notify import LastTurn, Resolved, already_resolved, parse
 from relay_support_agents.api.runtime import mcp_unreachable
 from relay_support_agents.api.sessions import (
     Kind,
@@ -135,6 +135,44 @@ def test_notifications_parse_or_are_ignored() -> None:
                  '"reply": "Done.", "reference": "RF-1"}') == resolved  # fmt: skip
     assert parse("not json") is None
     assert parse('{"unexpected": 1}') is None
+
+
+def approval_row(status: str, conversation_id: str = "CV-1") -> dict[str, str]:
+    return {"conversation_id": conversation_id, "status": status}
+
+
+DECISION_TURN = LastTurn("AP-1", "Done. Your request went through (reference RF-1).", "RF-1")
+
+
+@pytest.mark.parametrize(
+    ("row", "status"),
+    [
+        (None, "active"),  # no such approval
+        (approval_row("approved", "CV-2"), "active"),  # another conversation's approval
+        (approval_row("pending"), "waiting_approval"),  # not decided yet
+        (approval_row("expired"), "active"),  # no specialist decided it
+        (approval_row("approved"), "waiting_approval"),  # its turn may still be running
+        (approval_row("approved"), None),  # the conversation is gone
+    ],
+)
+def test_nothing_is_replayed_while_the_outcome_can_still_arrive(
+    row: dict[str, str] | None, status: str | None
+) -> None:
+    assert already_resolved("CV-1", "AP-1", row, status, DECISION_TURN) is None
+
+
+@pytest.mark.parametrize(("status", "approved"), [("approved", True), ("used", True),
+                                                  ("rejected", False)])  # fmt: skip
+def test_a_missed_decision_is_replayed_from_its_saved_turn(status: str, approved: bool) -> None:
+    replayed = already_resolved("CV-1", "AP-1", approval_row(status), "active", DECISION_TURN)
+    assert replayed == Resolved("CV-1", "AP-1", approved, DECISION_TURN.reply, "RF-1")
+
+
+def test_a_later_turn_is_never_replayed_as_the_decision() -> None:
+    later = LastTurn(None, "Your order shipped yesterday.", None)
+    replayed = already_resolved("CV-1", "AP-1", approval_row("used"), "active", later)
+    assert replayed == Resolved("CV-1", "AP-1", True, "", None)
+    assert already_resolved("CV-1", "AP-1", approval_row("used"), "escalated", None) == replayed
 
 
 # --- scripted model --------------------------------------------------------------------------

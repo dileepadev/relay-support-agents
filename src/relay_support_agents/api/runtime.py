@@ -33,6 +33,7 @@ from relay_support_agents.agents.ports import ChatModel
 from relay_support_agents.agents.state import CaseState
 from relay_support_agents.agents.tokens import AgentTokens
 from relay_support_agents.agents.wiring import Connect, GraphConfig, Team, Who, graph_deps
+from relay_support_agents.api.notify import LastTurn
 from relay_support_agents.api.switches import SwitchCache, effective
 from relay_support_agents.llm.scripted import ScriptedChatModel
 from relay_support_agents.mcp_server.auth import AgentName
@@ -118,6 +119,15 @@ class Runtime:
         snapshot = await self.graph.aget_state({"configurable": {"thread_id": who.conversation_id}})
         values = cast(TurnState, snapshot.values)
         return case_of(values) if values.get("case") else None
+
+    async def last_turn(self, who: Who) -> LastTurn | None:
+        """The last saved turn's wake-up approval, reply and receipt reference."""
+        snapshot = await self.graph.aget_state({"configurable": {"thread_id": who.conversation_id}})
+        values = cast(TurnState, snapshot.values)
+        if "reply" not in values:
+            return None
+        result = values.get("result") or {}
+        return LastTurn(values.get("resumed_approval"), values["reply"], result.get("reference"))
 
     async def forget(self, conversation_id: str) -> None:
         """Delete the conversation's checkpoints: its transcript and case (privacy, #46)."""

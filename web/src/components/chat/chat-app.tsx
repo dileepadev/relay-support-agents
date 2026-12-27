@@ -113,7 +113,7 @@ export function ChatApp() {
   useEffect(() => {
     if (!session || !approval) return;
     const abort = new AbortController();
-    waitForApproval(session, apply, abort.signal)
+    waitForApproval(session, approval, apply, abort.signal)
       .then(() => {
         if (!abort.signal.aborted) setApproval(null);
       })

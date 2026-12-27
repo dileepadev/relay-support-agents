@@ -192,6 +192,27 @@ def test_reject_reaches_the_customer_and_nothing_runs() -> None:
     assert (case["pending_action"], case["pending_approval"]) == (None, None)
 
 
+def test_the_saved_turn_names_the_approval_it_woke_up_for() -> None:
+    """The API replays a missed outcome only from the turn that decision ran (#151)."""
+    port = approval_port()
+    chat = conversation(stub_deps(port, StubActions(ActionResult(status=ResultStatus.COMPLETED))))
+
+    async def marker() -> str | None:
+        values = (await chat.graph.aget_state(chat.config)).values
+        return values.get("resumed_approval")
+
+    async def run() -> list[str | None]:
+        await until_waiting(chat)
+        seen = [await marker()]
+        await chat.resume(Resume(ResumeKind.APPROVED, "AP-100001"), TOKEN)
+        seen.append(await marker())
+        await chat.hand_off()  # a later turn: its reply isn't the decision's
+        seen.append(await marker())
+        return seen
+
+    assert anyio.run(run) == [None, "AP-100001", None]
+
+
 def test_a_decision_for_another_approval_is_ignored() -> None:
     port = approval_port()
     chat = conversation(stub_deps(port))

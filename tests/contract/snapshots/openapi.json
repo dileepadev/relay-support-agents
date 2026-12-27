@@ -1079,7 +1079,7 @@
     },
     "/v1/conversations/{conversation_id}/events": {
       "get": {
-        "description": "Stays open; approval outcomes arrive here whichever instance handled them.",
+        "description": "Stays open; approval outcomes arrive here whichever instance handled them.\n\nPass the awaited `approval_id` to get its outcome even if it was decided before the\nstream opened.",
         "operationId": "events_v1_conversations__conversation_id__events_get",
         "parameters": [
           {
@@ -1089,6 +1089,23 @@
             "schema": {
               "title": "Conversation Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "approval_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^AP-[0-9]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Approval Id"
             }
           },
           {
