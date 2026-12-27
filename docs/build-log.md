@@ -25,6 +25,7 @@ Entry template:
 - Caught by: the existing integration test for the open stream (it timed out, and passed on `main`'s code); temporary logging showed the notice arriving and the stream not closing. mypy caught `aclosing` on an iterator typed as `AsyncIterator`.
 - Verified: a new integration test decides before the stream opens and gets the outcome replayed, for an approval and a rejection; with the replay switched off it times out. Unit tests cover when nothing is replayed and that a later turn is never replayed as the decision. `make lint test` passes (976 tests, 94% coverage).
 - Lesson: an async generator that holds a lock must be closed explicitly before what it locks; a test that sleeps to win a race is a sign of the race.
+- Later that day: the maintainer had the `v1.0.0` release from 2026-12-26 deleted, to release on Dec 30/31. The release and its tag were deleted, its changelog section went back under Unreleased, the version back to 0.5.0, and #56, #43 and #1 were reopened. The demo video is kept in `web/demo-results/` for the new release.
 
 ## 2026-12-26: Phase 4, the design ablations, the write-ups and three fixes (#58, #59, #60, #141, #143, #146)
 

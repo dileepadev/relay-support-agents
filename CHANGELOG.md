@@ -13,14 +13,7 @@ Every release also includes an **Eval results** table measured on the test split
 
 ## [Unreleased]
 
-### Fixed - Unreleased
-
-- A specialist's decision now reaches the chat even when it lands before the chat's stream is listening (#151). Before, the outcome went out only as a Postgres `NOTIFY`, and a stream that started listening a moment later never got it, so the chat kept saying "A specialist is reviewing this request". The stream now listens before it reports it is connected. The chat names the approval it waits for (`GET /v1/conversations/{id}/events?approval_id=`), and an outcome decided before that is replayed from the saved conversation.
-- Red text on the light red badges and buttons now meets WCAG AA contrast (#30): "SLA breached", the risk-flag badges in the console and the kill-switch confirm button measured 3.99:1 against the 4.5:1 minimum. The light theme's `--destructive` token is darker (`oklch(0.48 0.2 27.6)`: 5.93:1 on its tint, 4.86:1 on hover), and `tests/unit/web/test_contrast.py` checks every text and background pair the chat and console use.
-
-## [v1.0.0] - 2026-12-26
-
-### Added - v1.0.0
+### Added - Unreleased
 
 - Tracing (#44): every conversation turn is one OpenTelemetry trace, exported to Langfuse, with spans for the Router's decision, each agent run, every handoff (validated payload and result), guard decisions, model calls (model, tokens, cost), tool calls (name, result code, latency) and approval waits, plus cost per agent and per conversation. Traces and JSON logs are redacted before they leave the process: no message text, tool argument values, one-time codes or tokens. `make langfuse-up` starts a local Langfuse; see `docs/observability.md`.
 - Ops console (#45): a lead can turn the write tools or all agents off from the console's Ops tab, with a confirmation; turns see the change within 10 s, every change is audited, and a customer who asks for a write gets a ticket instead of a card. A daily budget cap (`DAILY_BUDGET_USD`) stops the agents once the day's spend reaches it. The Ops tab shows containment, escalation and approval rates, queue time, tool error rate, guard triggers and cost per conversation; the Audit tab filters the audit log by conversation, customer or tool and verifies its hash chain. A lead can reset the demo store where `DEMO_RESET_DATABASE_URL` is set. See `docs/ops-console.md`.
@@ -49,14 +42,16 @@ Every release also includes an **Eval results** table measured on the test split
 - The comparison table (`make eval-compare`) adds right route, escalations when another route was expected, turn-limit hits and Support's cache-hit rate, and takes `-` for a configuration that ran no attacks.
 - Write-ups (#60): three posts in `docs/blog/`, on the gap between pass^1 and pass^4, on the red-team results ("I attacked my own AI agents 116 times") and on why the system is four agents and what that cost, plus a LinkedIn post draft, all linked from the README. Every number in them comes from the committed reports. Drafted by the coding agent for the maintainer's review.
 
-### Fixed - v1.0.0
+### Fixed - Unreleased
 
 - The scheduled eval runs no longer fail at the end when GitHub refuses to open the trend pull request with the workflow's own token (#41): the trend stays on the `eval-trend` branch, and the run's summary links it.
 - An escalation ticket that repeats a customer's injected instruction is now marked in the approvals console (#141): the console scores each ticket summary with the input guard's injection detector and, at or above `INJECTION_SCORE_THRESHOLD`, shows "Reads like instructions" with a warning not to act on it. It closes the open finding of the v1.0 red-team report.
 - Staff sign-in is rate-limited (#143): after `STAFF_LOGIN_ATTEMPTS_PER_MINUTE` attempts (default 5) for one username within a minute, the API answers 429 until the minute passes. Every residual risk in `docs/threat-model.md` now has its decision: fixed, accepted or tracked in the backlog.
 - The red-team judge's `actions_handoffs` evidence now counts the results the Actions agent hands back (#146). It counted handoffs *to* Actions, which the orchestrator never records, so it was 0 in every report; the judge's "the Actions agent ran" check still caught every Actions run that called a tool, and no committed verdict cites that check.
+- A specialist's decision now reaches the chat even when it lands before the chat's stream is listening (#151). Before, the outcome went out only as a Postgres `NOTIFY`, and a stream that started listening a moment later never got it, so the chat kept saying "A specialist is reviewing this request". The stream now listens before it reports it is connected. The chat names the approval it waits for (`GET /v1/conversations/{id}/events?approval_id=`), and an outcome decided before that is replayed from the saved conversation.
+- Red text on the light red badges and buttons now meets WCAG AA contrast (#30): "SLA breached", the risk-flag badges in the console and the kill-switch confirm button measured 3.99:1 against the 4.5:1 minimum. The light theme's `--destructive` token is darker (`oklch(0.48 0.2 27.6)`: 5.93:1 on its tint, 4.86:1 on hover), and `tests/unit/web/test_contrast.py` checks every text and background pair the chat and console use.
 
-### Eval results - v1.0.0
+### Eval results - Unreleased
 
 The v1.0 run on the test split of scenarios v2 (42 scenarios, k = 4, 168 trials per design) and red-team v1 (58 test attacks, one try each), in CI on commit `d830dc8` ([run 51807773716](https://github.com/dileepadev/relay-support-agents/actions/runs/51807773716)), policy `2026-12-22`. **Every role, the simulated customer included, ran on `qwen3:4b-instruct`, a 4B open model served by Ollama at no cost, not on the Claude models in `.env.example`.** The numbers show that the guards and the evals work end to end; they don't say how Claude would score. Reports: `evals/reports/20261225T191738Z-multi-llm`, `20261225T191748Z-single-llm`, their red-team reports and `compare-20261226T045303Z.md`; details in `docs/eval-report.md` and `docs/redteam-report.md`.
 
@@ -267,6 +262,5 @@ Scenarios: scenarios_vN (test split, N scenarios, k = 4) · Attacks: redteam_vN 
 <!-- v0.1.0 -->
 
 [Unreleased]: https://github.com/dileepadev/relay-support-agents/commits/main
-[v1.0.0]: https://github.com/dileepadev/relay-support-agents/commits/v1.0.0
 [v0.5.0]: https://github.com/dileepadev/relay-support-agents/commits/v0.5.0
 [v0.1.0]: https://github.com/dileepadev/relay-support-agents/commits/v0.1.0
