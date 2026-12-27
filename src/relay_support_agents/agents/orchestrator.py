@@ -106,7 +106,8 @@ RESULT_ESCALATION = {
 STILL_PENDING = frozenset({ResultStatus.NEEDS_APPROVAL, ResultStatus.NEEDS_SECURE_INPUT})
 FRESH: dict[str, Any] = {"agents": [], "reply": "", "cost": "0", "notices": [],
                          "asks_confirmation": False, "guard_output": False,
-                         "request": None, "escalation": None, "result": None}  # fmt: skip
+                         "request": None, "escalation": None, "result": None,
+                         "resumed_approval": None}  # fmt: skip
 
 
 class TurnState(TypedDict, total=False):
@@ -125,6 +126,7 @@ class TurnState(TypedDict, total=False):
     notices: list[str]
     resume: dict[str, Any] | None
     result: dict[str, Any] | None  # this turn's ActionResult, for the API's events
+    resumed_approval: str | None  # the approval this turn woke up for, for the API's replay
 
 
 HandoffSink = Callable[[HandoffRecord], None]
@@ -428,6 +430,8 @@ async def human_approval(state: TurnState, runtime: Node) -> dict[str, Any]:
     if not fits(case, event):
         logger.warning("resume ignored", extra={"event": "resume.ignored", "kind": event.kind})
         return {**base, "case": dump(case), "next": "finish"}
+    if event.kind in APPROVAL_KINDS:
+        base["resumed_approval"] = event.approval_id
     if event.kind in {ResumeKind.APPROVED, ResumeKind.SECURE_INPUT}:
         return {**base, "case": dump(allow_write_again(case)), "next": "actions"}
     if event.kind is ResumeKind.LEAD:

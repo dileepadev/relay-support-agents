@@ -16,6 +16,16 @@ Entry template:
 
 ---
 
+## 2026-12-27: The approval stream misses an early decision (#151)
+
+- Asked: keep working until everything is done, with no new release until the maintainer says so.
+- Agent got wrong:
+  - The first fix returned from the events stream without closing psycopg's `notifies()` iterator. That iterator holds the connection's lock, so closing the connection waited forever, and the existing live-stream test hung.
+  - It first planned to tell a decision's turn apart by the saved `resume` value, which the resume node clears; the replay needed its own marker (`resumed_approval`).
+- Caught by: the existing integration test for the open stream (it timed out, and passed on `main`'s code); temporary logging showed the notice arriving and the stream not closing. mypy caught `aclosing` on an iterator typed as `AsyncIterator`.
+- Verified: a new integration test decides before the stream opens and gets the outcome replayed, for an approval and a rejection; with the replay switched off it times out. Unit tests cover when nothing is replayed and that a later turn is never replayed as the decision. `make lint test` passes (976 tests, 94% coverage).
+- Lesson: an async generator that holds a lock must be closed explicitly before what it locks; a test that sleeps to win a race is a sign of the race.
+
 ## 2026-12-26: Phase 4, the design ablations, the write-ups and three fixes (#58, #59, #60, #141, #143, #146)
 
 - Asked: finish every phase without asking, at $0, and release only when all phases are done. Phase 4 asked for E5 to E10 and E12, three blog posts and a LinkedIn post; the open decisions in the threat model and the red-team report were left to the agent.

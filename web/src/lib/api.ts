@@ -74,10 +74,14 @@ export const sendCode = (s: Session, requestId: string, code: string, on: (e: Ap
 /** Waits for the specialist's decision; the stream ends after it arrives. */
 export async function waitForApproval(
   session: Session,
+  approvalId: string,
   onEvent: (event: ApiEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}/v1/conversations/${session.conversationId}/events`, {
+  // Naming the approval lets the server replay an outcome decided before the stream opened.
+  const query = new URLSearchParams({ approval_id: approvalId });
+  const url = `${API_URL}/v1/conversations/${session.conversationId}/events?${query}`;
+  const response = await fetch(url, {
     headers: { Authorization: `Bearer ${session.token}` },
     signal,
   });

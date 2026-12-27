@@ -13,6 +13,10 @@ Every release also includes an **Eval results** table measured on the test split
 
 ## [Unreleased]
 
+### Fixed - Unreleased
+
+- A specialist's decision now reaches the chat even when it lands before the chat's stream is listening (#151). Before, the outcome went out only as a Postgres `NOTIFY`, and a stream that started listening a moment later never got it, so the chat kept saying "A specialist is reviewing this request". The stream now listens before it reports it is connected. The chat names the approval it waits for (`GET /v1/conversations/{id}/events?approval_id=`), and an outcome decided before that is replayed from the saved conversation.
+
 ## [v1.0.0] - 2026-12-26
 
 ### Added - v1.0.0

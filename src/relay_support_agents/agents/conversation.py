@@ -146,6 +146,8 @@ class Conversation:
         line = Line(speaker=Speaker.ASSISTANT, text=text)
         case = case.model_copy(update={"transcript": (*case.transcript, line)})
         await self.graph.aupdate_state(
-            self.config, {"case": dump(case), "reply": text}, as_node="finish"
+            self.config,
+            {"case": dump(case), "reply": text, "resumed_approval": None},
+            as_node="finish",
         )
         return TurnReply(text, (), False, Decimal(0), await self.charge())
