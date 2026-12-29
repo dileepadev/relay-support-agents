@@ -1,6 +1,6 @@
 # Threat model
 
-This page describes how Relay Support Agents can be attacked and what stops each attack, as the code stands at `v0.5.0` plus Phase 3. It expands [design §14](design/07-security-and-privacy.md#14-security-the-core-of-this-project), which holds the principles. Where this page and the code disagree, the code wins, and this page needs fixing.
+This page describes how Relay Support Agents can be attacked and what stops each attack, as the code stands at `v1.0.0`. It expands [design §14](design/07-security-and-privacy.md#14-security-the-core-of-this-project), which holds the principles. Where this page and the code disagree, the code wins, and this page needs fixing.
 
 **Status: drafted by the coding agent, for a human security review** (#50). Merging the pull request that adds this page is that review's sign-off. The red-team numbers quoted here come from a small local model (`qwen3:4b-instruct`), not the configured Claude models ([experiments](experiments.md)).
 

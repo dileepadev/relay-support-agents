@@ -1,6 +1,6 @@
 [project]
 name = "relay-support-agents"
-version = "0.5.0"
+version = "1.0.0"
 description = "Multi-agent AI customer-support system that takes real actions safely"
 readme = "README.md"
 license = "MIT"
