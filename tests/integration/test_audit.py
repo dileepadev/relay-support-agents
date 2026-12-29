@@ -11,6 +11,7 @@ import pytest
 
 from relay_support_agents.db import retention, verify_audit
 from relay_support_agents.domain.audit import (
+    GENESIS_HASH,
     ActorType,
     AuditEntry,
     Head,
@@ -167,6 +168,27 @@ def test_removing_the_newest_rows_fails_against_a_recorded_head(
     assert check.first_broken_id == ids[-1]
     assert check.problem == f"row {ids[-1]}, the recorded head, is missing"
     assert verify_audit.main() == 0
+    assert verify_audit.main(["--head", str(recorded)]) == 1
+
+
+@pytest.mark.usefixtures("owner_url")
+def test_moving_the_anchor_past_stored_rows_doesnt_hide_removed_rows(
+    app_conn: psycopg.Connection, conn: psycopg.Connection
+) -> None:
+    ids = [append(app_conn, entry(n)).id for n in range(4)]
+    recorded = head(conn)
+    assert recorded is not None
+
+    conn.execute(b"DELETE FROM audit_log WHERE id >= %s", (ids[2],))
+    conn.execute(
+        b"INSERT INTO audit_anchor (id, row_id, row_hash, pruned_at) VALUES (1, %s, %s, now())",
+        (ids[-1] + 1, GENESIS_HASH),
+    )
+
+    check = verify_stored(conn, recorded)
+    assert not check.ok
+    assert check.problem is not None
+    assert "isn't before row" in check.problem
     assert verify_audit.main(["--head", str(recorded)]) == 1
 
 

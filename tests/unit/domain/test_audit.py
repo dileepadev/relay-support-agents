@@ -222,3 +222,22 @@ def test_a_head_past_the_anchor_isnt_counted_as_pruned() -> None:
     rows = chain(5)
 
     assert check_head(rows[3:4], head_of(rows[2]), head_of(rows[-1])) is not None
+
+
+@pytest.mark.parametrize("anchor_id", [1, 3, 5, 6])
+def test_an_anchor_past_a_stored_row_cant_hide_removed_rows(anchor_id: int) -> None:
+    rows = chain(5)
+    forged = Head(anchor_id, GENESIS_HASH)  # the kept rows still verify from this hash
+
+    assert verify_chain(rows[:3], forged.row_hash).ok
+    assert check_head(rows[:3], forged, head_of(rows[-1])) == (
+        f"the anchor, row {anchor_id}, isn't before row 1, the first one stored"
+    )
+
+
+def test_an_anchor_with_no_rows_after_it_isnt_retention() -> None:
+    rows = chain(5)
+
+    assert check_head([], head_of(rows[-1]), head_of(rows[-1])) == (
+        "no row is stored after the anchor, row 5"
+    )
