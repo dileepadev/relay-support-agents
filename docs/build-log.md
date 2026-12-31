@@ -16,6 +16,14 @@ Entry template:
 
 ---
 
+## 2026-12-29: Agent security review before v1.0.0 (#154, #155)
+
+- Asked: do the security review of #161 (audit head) and #162 (ES256 tokens) and make the project ready to release on Dec 31. This is a coding agent's review; it doesn't replace the maintainer's line-by-line review.
+- Agent got wrong: #161's `check_head` trusted the retention anchor, which is stored in the database it checks. With the owner's credentials, deleting the newest rows and pointing the anchor past them made `make verify-audit HEAD=...` pass while rows from before that anchor were still stored. The agent's first read of both diffs, earlier the same day, had found no defects.
+- Caught by: attacking the check with forged anchors instead of only reading it.
+- Verified: an anchor that isn't before the first stored row, or that has no row after it, now fails the check; the new tests failed before the fix. 37 forged tokens were all refused (other keys, an embedded `jwk`, `none`, HS256 and HS512 with the public key, wrong lifetimes, audiences, scopes and IDs, and each missing claim). Also read: the scopes against `policies/PERMISSIONS.md`, the tool schemas, the database grants and the Terraform IAM. The threat model now names two weaker links inside the VPC, and `CODEOWNERS` lists `mcp_server/keys.py`.
+- Lesson: a check on a database can't trust a value stored in that database; test it as the attacker who can write there.
+
 ## 2026-12-27: ES256 agent tokens, so the MCP server can't mint them (#155)
 
 - Asked: close the threat model's residual risk 3 from the backlog (#61), at $0: with HS256, the MCP server held the key that signs the agents' tool tokens.

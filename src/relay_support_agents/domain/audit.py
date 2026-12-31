@@ -166,7 +166,15 @@ def verify_chain(rows: Iterable[AuditRow], start: str = GENESIS_HASH) -> ChainCh
 def check_head(rows: Sequence[AuditRow], anchor: Head | None, recorded: Head) -> str | None:
     """Why the chain no longer reaches a head recorded earlier, or None if it still does: the
     row must be stored with the same hash, unless retention pruned it (the anchor is at or past
-    it). Removing rows from the end of the chain shows here and nowhere else."""
+    it). Removing rows from the end of the chain shows here and nowhere else. Retention deletes
+    every row up to the anchor and never the newest one, so an anchor that isn't before a stored
+    row was moved by hand, for example to pass a removed head off as pruned."""
+    if anchor is not None and not rows:
+        return f"no row is stored after the anchor, row {anchor.row_id}"
+    if anchor is not None and rows[0].id <= anchor.row_id:
+        return (
+            f"the anchor, row {anchor.row_id}, isn't before row {rows[0].id}, the first one stored"
+        )
     hashes = {row.id: row.row_hash for row in rows}
     if anchor is not None:
         hashes.setdefault(anchor.row_id, anchor.row_hash)  # the last pruned row keeps its hash

@@ -9,6 +9,7 @@
 /src/relay_support_agents/domain/policy.py      @dileepadev
 /src/relay_support_agents/domain/audit.py       @dileepadev
 /src/relay_support_agents/mcp_server/auth.py    @dileepadev
+/src/relay_support_agents/mcp_server/keys.py    @dileepadev
 /src/relay_support_agents/agents/guards/        @dileepadev
 /src/relay_support_agents/agents/handoff.py     @dileepadev
 /infra/terraform/                               @dileepadev
