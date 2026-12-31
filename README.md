@@ -14,7 +14,7 @@
 
 ## Demo
 
-- **Video (3 minutes):** `relay-demo.mp4`, published with the `v1.0.0` release: a $24 refund on the customer's yes, a $120 refund a specialist approves live, a poisoned product review the guards stop, and the kill switch. It plays scripted model turns against the real stack (`make demo-video` records it again).
+- **Video (3 minutes):** [relay-demo.mp4](https://github.com/dileepadev/relay-support-agents/releases/download/v1.0.0/relay-demo.mp4): a $24 refund on the customer's yes, a $120 refund a specialist approves live, a poisoned product review the guards stop, and the kill switch. It plays scripted model turns against the real stack (`make demo-video` records it again).
 - **No live URL.** The project's budget is $0 and the AWS demo costs about $55 a month while it runs, so the Terraform is written and checked offline but has never been applied ([infrastructure](docs/infrastructure.md)). Run the same demo locally with the [quickstart](#quickstart): a persona picker for three seeded customers, and the staff console.
 
 ## Results
@@ -167,7 +167,7 @@ It has never been applied ([infrastructure](docs/infrastructure.md)).
 - **Synthetic data and simulated payments.** No real customers, cards or payouts.
 - **Never run on the configured models.** The next step is one funded run of the test split on the Claude models in `.env.example`, to replace the local-model numbers above.
 - **Low task success on the local model,** mostly unneeded escalations; error analysis on a stronger model would show which failures remain.
-- **Residual security risks:** the two highest-ranked are fixed (ticket summaries that read like instructions get a warning in the console, #141; staff sign-in is rate-limited, #143). The other six are accepted or tracked, each with its reason ([threat model](docs/threat-model.md#residual-risks-and-findings)).
+- **Residual security risks:** of the eight ranked, the top one is mitigated (ticket summaries that read like instructions get a warning in the console, #141) and the next three are fixed (staff sign-in is rate-limited, #143; the MCP server can't mint tool tokens, #155; removed audit rows are detectable, #154). The other four are accepted, each with its reason ([threat model](docs/threat-model.md#residual-risks-and-findings)).
 - **Agent-drafted labels.** Scenario, attack and judge-calibration labels were drafted by a coding agent for the maintainer's review.
 
 ## Write-ups
