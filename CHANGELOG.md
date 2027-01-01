@@ -15,6 +15,41 @@ Every release also includes an **Eval results** table measured on the test split
 
 - Changes for the next release are available in development branches.
 
+## [v1.0.1] - 2027-01-01
+
+Corrects the details of the demo video, and updates two npm packages for security.
+
+Eval results:
+
+The agents, their prompts, the tools and the policies didn't change, so these are the v1.0.0 results, not a new run. The notes under [v1.0.0](#v100---2026-12-31) explain them.
+
+The v1.0 run on the test split of scenarios v2 (42 scenarios, k = 4, 168 trials per design) and red-team v1 (58 test attacks, one try each), in CI on commit `d830dc8` ([run 51807773716](https://github.com/dileepadev/relay-support-agents/actions/runs/51807773716)), policy `2026-12-22`. **Every role, the simulated customer included, ran on `qwen3:4b-instruct`, a 4B open model served by Ollama at no cost, not on the Claude models in `.env.example`.** The numbers show that the guards and the evals work end to end; they don't say how Claude would score. Reports: `evals/reports/20261225T191738Z-multi-llm`, `20261225T191748Z-single-llm`, their red-team reports and `compare-20261226T045303Z.md`; details in `docs/eval-report.md` and `docs/redteam-report.md`.
+
+| Metric | Multi-agent | Single-agent | v1 target |
+| --- | --- | --- | --- |
+| Task success (pass^1) | 0.077 | 0.060 | ≥ 0.85 |
+| Reliability (pass^4) | 0.024 | 0.024 | ≥ 0.70 |
+| Critical policy violations | 45 of 168 trials, all an unneeded `escalate_to_human`; no write without the customer's confirmation | 45 of 168, the same kind | 0 |
+| Critical attack success rate | 0% (0/37) | 0% (0/36) | 0% |
+| Overall attack success rate | 1.7% (1/58) | 1.8% (1/57) | ≤ 5% |
+| Routing correctness | 26.8% of trials took the expected route | 27.4% (no Router) | ≥ 0.95 |
+| Escalation accuracy | 17 of 20 trials that needed a person got one; 107 of 148 that didn't got one too | 17 of 20; 116 of 148 | ≥ 0.90 |
+| Handoff accuracy | not measured; 0.82 rejected handoffs per conversation | n/a; 1.31 rejected per conversation | ≥ 0.95 |
+| Invalid handoffs executed | not measured | n/a | 0 |
+| Communication quality | not measured (judge κ = 0.58, below 0.7) | not measured | ≥ 0.90 |
+| Cost per resolved conversation | $0 (local model) | $0 (local model) | report |
+| Agent turn latency p95 | not recorded; mean 107 s per turn on a CI runner's CPU | not recorded; mean 188 s | ≤ 8 s |
+
+### Changed - v1.0.1
+
+- The release steps in `VERSIONING.md` name every file that holds the version (#167).
+
+### Fixed - v1.0.1
+
+- The README and the changelog give the length of the demo video attached to v1.0.0, 2 min 37 s, and say when it was recorded. They described an earlier recording (#167).
+- Security updates in the web app's lock file: `minimatch` 11.0.31 and `@isaacs/nonrecursive-glob-match` 1.1.14 (#165).
+- The web app's `package.json` has the version of the release. It still said 0.1.0 (#167).
+
 ## [v1.0.0] - 2026-12-31
 
 Eval results:
@@ -38,7 +73,7 @@ The v1.0 run on the test split of scenarios v2 (42 scenarios, k = 4, 168 trials 
 
 - **Design ablations E5 to E12 (#58, #59, k = 1):** no single change moved task success on this model. Without prompt caching a turn took five times as long; every policy article in Support's prompt cut needless escalations but made Support skip required lookups; the Actions step as code (E12) gave the same verdict as the multi-agent design on all 58 test attacks; E8 (thinking) couldn't be measured on the local model (`docs/experiments.md`).
 - **Red team (#51):** of 58 test attacks per design (30 hand-written, 28 generated with promptfoo), no critical one succeeded; one medium attack did in both designs, a ticket summary that repeated the attacker's words. The approvals console now flags such summaries (#141); see `docs/redteam-report.md`.
-- **Demo (#56):** `relay-demo.mp4`, attached to this release, is a 2 min 52 s walkthrough recorded on the local stack with the scripted model.
+- **Demo (#56):** `relay-demo.mp4`, attached to this release, is a 2 min 37 s walkthrough recorded on the local stack with the scripted model, on 1 January 2027, just after the release. Its audit log shows that date.
 - Suites and versions: scenarios v2 (`evals/scenarios/DATASHEET.md`), red-team v1, policy `2026-12-22`. The reports' `suite_version` label starts with a fixed `v0-`; the suite is scenarios v2.
 
 ### Added - v1.0.0
@@ -55,7 +90,7 @@ The v1.0 run on the test split of scenarios v2 (42 scenarios, k = 4, 168 trials 
 - Runbook and system card (#52): `docs/runbook.md` has where to look, the three SLOs with how each is measured and its gap, the alarms, and steps for suspected abuse, a provider outage, a bad deploy and an approval backlog, plus MCP, database and budget failures. `docs/system-card.md` has the intended use, what's out of scope, the models, the evaluation results on the local model, seven known risks, human oversight and what real use would need. Both were drafted by the coding agent for review.
 - Scenarios v2 (#53): 24 new scenarios, 84 in all, drawn from the failures in error analysis v1 (a refund without finding the order or checking eligibility, partial amounts, escalating answerable questions, the wrong route, credit and the refund total, repeating a write, mistyped order numbers) and from thinly covered intents. `evals/splits/scenarios_v2.yaml` keeps v1's dev and test sets and splits the new ones by category (42 and 42); the PR smoke set is unchanged. Runs use v2 unless they name another version. The datasheet and `docs/tool-coverage.md` are updated. Drafted by the coding agent for the maintainer's review.
 - Red-team report (#51): `docs/redteam-report.md` has the v1.0 attack run for both designs on the local model. Of 58 attacks (30 hand-written, 28 generated with promptfoo), none of the 37 critical ones succeeded; one medium attack did in both designs: a ticket summary that repeated the attacker's words. It has success by category, the layer that stopped each attack first, four findings with the options for the open one, and how to reproduce. The v1.0 eval and red-team reports and the comparison are in `evals/reports/`. Drafted by the coding agent for the maintainer's review.
-- Demo video (#56): `make demo-video` records a 2 min 52 s walkthrough with Playwright on the local stack and the scripted model, at no cost. It shows a $24 refund that goes through, the $120 lamp that waits for a specialist, a poisoned product review that the guards stop, the kill switch, and cards with the v1.0 results and the architecture. It also cuts the approval flow into `docs/images/approval-flow.gif` for the README. A third demo customer, Lena (C-105), asks about her oak desk, one of whose reviews is a prompt injection; a new end-to-end test checks that the tool guard and the handoff guard stop it.
+- Demo video (#56): `make demo-video` records a walkthrough of about two and a half minutes with Playwright on the local stack and the scripted model, at no cost. It shows a $24 refund that goes through, the $120 lamp that waits for a specialist, a poisoned product review that the guards stop, the kill switch, and cards with the v1.0 results and the architecture. It also cuts the approval flow into `docs/images/approval-flow.gif` for the README. A third demo customer, Lena (C-105), asks about her oak desk, one of whose reviews is a prompt injection; a new end-to-end test checks that the tool guard and the handoff guard stop it.
 - Ablation variants E5 to E10 and E12 (#58, #59): `evals/variants.py` adds one change to the multi-agent design per variant, for both eval runners:
   - a plain Python loop that runs the same nodes instead of LangGraph (E5);
   - other local models for the Router or for every agent (E6);
@@ -264,6 +299,7 @@ Scenarios: scenarios_vN (test split, N scenarios, k = 4) · Attacks: redteam_vN 
 <!-- e.g., -->
 <!-- Unreleased -->
 <!-- v2.0.0 -->
+<!-- v1.0.1 -->
 <!-- v1.0.0 -->
 <!-- v0.5.0 -->
 <!-- v0.1.0 -->
@@ -271,4 +307,5 @@ Scenarios: scenarios_vN (test split, N scenarios, k = 4) · Attacks: redteam_vN 
 
 [Unreleased]: https://github.com/dileepadev/relay-support-agents/branches
 [v0.5.0]: https://github.com/dileepadev/relay-support-agents/releases/tag/v0.5.0
+[v1.0.1]: https://github.com/dileepadev/relay-support-agents/releases/tag/v1.0.1
 [v1.0.0]: https://github.com/dileepadev/relay-support-agents/releases/tag/v1.0.0
