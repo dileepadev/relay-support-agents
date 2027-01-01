@@ -333,7 +333,7 @@ def queue_item(row: dict[str, Any], now: datetime, sla_minutes: int) -> dict[str
 
 
 def build_api(deps: ApiDeps) -> FastAPI:  # noqa: PLR0915 - one route per endpoint
-    app = FastAPI(title="Relay Support Agents API", version="1.0.0")
+    app = FastAPI(title="Relay Support Agents API", version="1.0.1")
     sign_ins = RateLimiter(deps.api.staff_login_attempts_per_minute)  # per username, per process
     if deps.api.web_origins:
         app.add_middleware(

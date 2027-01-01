@@ -14,7 +14,7 @@
 
 ## Demo
 
-- **Video (3 minutes):** [relay-demo.mp4](https://github.com/dileepadev/relay-support-agents/releases/download/v1.0.0/relay-demo.mp4): a $24 refund on the customer's yes, a $120 refund a specialist approves live, a poisoned product review the guards stop, and the kill switch. It plays scripted model turns against the real stack (`make demo-video` records it again).
+- **Video (2 min 37 s):** [relay-demo.mp4](https://github.com/dileepadev/relay-support-agents/releases/download/v1.0.0/relay-demo.mp4): a $24 refund on the customer's yes, a $120 refund a specialist approves live, a poisoned product review the guards stop, and the kill switch. It plays scripted model turns against the real stack (`make demo-video` records it again).
 - **No live URL.** The project's budget is $0 and the AWS demo costs about $55 a month while it runs, so the Terraform is written and checked offline but has never been applied ([infrastructure](docs/infrastructure.md)). Run the same demo locally with the [quickstart](#quickstart): a persona picker for three seeded customers, and the staff console.
 
 ## Results

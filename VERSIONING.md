@@ -76,7 +76,7 @@ All notable changes are documented in the [CHANGELOG.md](CHANGELOG.md) file. **E
 3. Update the `CHANGELOG.md` with categorized entries:  
    - **Added**, **Changed**, **Fixed**, **Removed**
    - plus an **Eval results** table: metric, multi-agent, single-agent, v1 target
-4. Bump the `version` in `pyproject.toml`
+4. Bump the `version` in `pyproject.toml`, `web/package.json`, `src/relay_support_agents/api/app.py` and the OpenAPI snapshot, then run `uv lock` and, in `web/`, `npm install --package-lock-only`
 5. Open a release PR and squash-merge it (e.g. `chore(release): Release v0.1.0`)
 6. Tag the merge commit on `main`:
 
